@@ -540,6 +540,11 @@ const orgSchema = {
                         inlineForm.style.display = 'none';
                         inlineForm.innerHTML = '<input type="text" class="iws-stub-input" placeholder="Lidnr. (WS-...)" aria-label="IWS Lidnummer" /><button type="button" class="iws-stub-submit-btn">OK</button>';
                         stubEnd.appendChild(inlineForm);
+
+                        var fb = document.createElement('p');
+                        fb.className = 'iws-stub-feedback';
+                        fb.style.display = 'none';
+                        stubEnd.appendChild(fb);
                       }
                       if (stubEnd && !stubEnd.querySelector('.iws-member-qty-selector')) {
                         var iwsSel = document.createElement('div');
