@@ -487,9 +487,25 @@ const orgSchema = {
                     infoTrigger.setAttribute('data-mc-id', r.id);
                   }
 
+                  var catEyebrowMap = {
+                    entree: 'ENTREETICKET',
+                    masterclass: 'MASTERCLASS',
+                    botteling: 'FESTIVAL BOTTELING',
+                    tram: 'WHISKYTRAM',
+                    warehouse: 'WAREHOUSE TASTING',
+                    trail: 'WHISKYTRAIL',
+                    vatenmaken: 'WORKSHOP'
+                  };
+                  var eyebrowEl = card.querySelector('.ticket-fest-subtitle');
+                  if (eyebrowEl && catEyebrowMap[category]) {
+                    eyebrowEl.textContent = catEyebrowMap[category];
+                  }
+
                   var titleEl = card.querySelector('.ticket-title');
                   if (titleEl) {
-                    var tSplit = cleanTitle.match(/^(.+?)(?:\s+[-–—]\s+|:\s+)(.+)$/);
+                    var tSplit = cleanTitle.match(/^(.+?)(?:\s+[-–—]\s+|:\s+)(.+)$/) ||
+                      (category === 'entree' ? cleanTitle.match(/^(Entree)\s+(.+)$/i) : null) ||
+                      cleanTitle.match(/^(Whisky\s+Trail)\s+(met\s+.+)$/i);
                     titleEl.textContent = '';
                     var mainSpan = document.createElement('span');
                     mainSpan.className = 'ticket-title-main';

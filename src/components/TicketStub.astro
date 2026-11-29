@@ -42,7 +42,16 @@ const {
 
 const soldOut = isSoldOut || status === 'sold-out';
 
-const festivalSubtitle = "INTERNATIONAAL WHISKY FESTIVAL";
+const categoryLabels: Record<string, string> = {
+  entree: 'ENTREETICKET',
+  masterclass: 'MASTERCLASS',
+  botteling: 'FESTIVAL BOTTELING',
+  tram: 'WHISKYTRAM',
+  warehouse: 'WAREHOUSE TASTING',
+  trail: 'WHISKYTRAIL',
+  vatenmaken: 'WORKSHOP',
+};
+const festivalSubtitle = categoryLabels[category] || 'FESTIVAL TICKET';
 
 const effectiveDay = day || (
   date.toLowerCase().includes('vrijdag') ? 'vrijdag' :
@@ -89,10 +98,17 @@ const displayTitle = title
   .replace(/\s*(?:1[0-9]|2[0-3]):[0-5][0-9]\s*[-–—]\s*(?:1[0-9]|2[0-3]):[0-5][0-9]\s*(?:uur)?/gi, '')
   .trim();
 
-// Split title cleanly into main title + subtitle on " - ", " – ", " — ", or ": "
+// Split title cleanly into main title + subtitle (on dash/colon, Entree <dagdeel>, or Whisky Trail met ...)
 const titleSplitMatch = displayTitle.match(/^(.+?)(?:\s+[-–—]\s+|:\s+)(.+)$/);
-const mainTitle = titleSplitMatch ? titleSplitMatch[1].trim() : displayTitle;
-const subTitle = titleSplitMatch ? titleSplitMatch[2].trim() : '';
+const entreeSplitMatch = !titleSplitMatch && category === 'entree'
+  ? displayTitle.match(/^(Entree)\s+(.+)$/i)
+  : null;
+const trailSplitMatch = !titleSplitMatch && !entreeSplitMatch
+  ? displayTitle.match(/^(Whisky\s+Trail)\s+(met\s+.+)$/i)
+  : null;
+const activeSplit = titleSplitMatch || entreeSplitMatch || trailSplitMatch;
+const mainTitle = activeSplit ? activeSplit[1].trim() : displayTitle;
+const subTitle = activeSplit ? activeSplit[2].trim() : '';
 
 // Dynamic font size classes for single-line title guarantee
 const titleLength = mainTitle.length;
@@ -669,6 +685,7 @@ const titleSizeClass =
       font-weight: 800 !important;
       letter-spacing: 0.1em !important;
       color: #8C7853 !important;
+      white-space: nowrap !important;
     }
 
     .status-badge {
