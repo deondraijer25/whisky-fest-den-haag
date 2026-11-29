@@ -489,7 +489,18 @@ const orgSchema = {
 
                   var titleEl = card.querySelector('.ticket-title');
                   if (titleEl) {
-                    titleEl.textContent = cleanTitle;
+                    var tSplit = cleanTitle.match(/^(.+?)(?:\s+[-–—]\s+|:\s+)(.+)$/);
+                    titleEl.textContent = '';
+                    var mainSpan = document.createElement('span');
+                    mainSpan.className = 'ticket-title-main';
+                    mainSpan.textContent = tSplit ? tSplit[1].trim() : cleanTitle;
+                    titleEl.appendChild(mainSpan);
+                    if (tSplit && tSplit[2].trim()) {
+                      var subSpan = document.createElement('span');
+                      subSpan.className = 'ticket-title-sub';
+                      subSpan.textContent = tSplit[2].trim();
+                      titleEl.appendChild(subSpan);
+                    }
                     titleEl.setAttribute('title', cleanTitle);
                   }
 
