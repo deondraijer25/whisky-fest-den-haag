@@ -639,13 +639,13 @@ const titleSizeClass =
       display: flex !important;
       justify-content: space-between !important;
       align-items: center !important;
-      margin-bottom: 0.35rem !important;
+      margin-bottom: 0.25rem !important;
     }
 
     .ticket-fest-subtitle {
-      font-size: 0.65rem !important;
+      font-size: 0.64rem !important;
       font-weight: 800 !important;
-      letter-spacing: 0.06em !important;
+      letter-spacing: 0.1em !important;
       color: #8C7853 !important;
     }
 
@@ -657,9 +657,11 @@ const titleSizeClass =
 
     .ticket-title {
       font-size: 1.25rem !important;
-      line-height: 1.25 !important;
+      line-height: 1.18 !important;
       font-weight: 800 !important;
-      margin: 0 0 0.75rem 0 !important;
+      letter-spacing: -0.02em !important;
+      text-wrap: balance !important;
+      margin: 0 0 0.85rem 0 !important;
       white-space: normal !important;
       overflow: visible !important;
       text-overflow: unset !important;
@@ -671,11 +673,13 @@ const titleSizeClass =
       flex-direction: column !important;
       align-items: stretch !important;
       gap: 0 !important;
-      background: rgba(0, 0, 0, 0.03) !important;
-      padding: 0.25rem 0.85rem !important;
-      border-radius: 6px !important;
-      border: 1px solid rgba(160, 140, 110, 0.25) !important;
-      margin-bottom: 0.75rem !important;
+      background: transparent !important;
+      padding: 0 !important;
+      border-radius: 0 !important;
+      border: none !important;
+      border-top: 1px solid rgba(140, 120, 83, 0.28) !important;
+      border-bottom: 1px solid rgba(140, 120, 83, 0.28) !important;
+      margin-bottom: 0.65rem !important;
       width: 100% !important;
       box-sizing: border-box !important;
     }
@@ -687,8 +691,8 @@ const titleSizeClass =
       justify-content: space-between !important;
       width: 100% !important;
       gap: 0.75rem !important;
-      padding: 0.45rem 0 !important;
-      border-bottom: 1px dotted rgba(160, 140, 110, 0.4) !important;
+      padding: 0.5rem 0 !important;
+      border-bottom: 1px solid rgba(140, 120, 83, 0.22) !important;
       min-width: 0 !important;
       overflow: visible !important;
     }
@@ -726,14 +730,16 @@ const titleSizeClass =
     }
 
     .ticket-info-row {
-      margin-top: 0.25rem !important;
+      margin-top: 0.15rem !important;
     }
 
     .btn-mc-info-trigger {
-      font-size: 0.75rem !important;
+      font-size: 0.76rem !important;
       font-weight: 700 !important;
       color: #006448 !important;
-      padding: 0 !important;
+      padding: 0.15rem 0 !important;
+      border-bottom: none !important;
+      text-decoration: none !important;
     }
 
     .ticket-divider {
