@@ -503,18 +503,35 @@ const orgSchema = {
 
                   var titleEl = card.querySelector('.ticket-title');
                   if (titleEl) {
-                    var tSplit = cleanTitle.match(/^(.+?)(?:\s+[-–—]\s+|:\s+)(.+)$/) ||
-                      (category === 'entree' ? cleanTitle.match(/^(Entree)\s+(.+)$/i) : null) ||
-                      cleanTitle.match(/^(Whisky\s+Trail)\s+(met\s+.+)$/i);
+                    var mainTxt = cleanTitle;
+                    var subTxt = '';
+                    if (category === 'entree') {
+                      var vipM = cleanTitle.match(/^(VIP\s*Sessie)\s*[-–—]\s*(.+)$/i);
+                      var entreeM = cleanTitle.match(/^Entree\s+(.+)$/i);
+                      if (vipM) {
+                        mainTxt = vipM[2].trim();
+                        subTxt = 'VIP Sessie';
+                      } else if (entreeM) {
+                        mainTxt = entreeM[1].trim();
+                        subTxt = 'Reguliere sessie';
+                      }
+                    } else {
+                      var tSplit = cleanTitle.match(/^(.+?)(?:\s+[-–—]\s+|:\s+)(.+)$/) ||
+                        cleanTitle.match(/^(Whisky\s+Trail)\s+(met\s+.+)$/i);
+                      if (tSplit) {
+                        mainTxt = tSplit[1].trim();
+                        subTxt = tSplit[2].trim();
+                      }
+                    }
                     titleEl.textContent = '';
                     var mainSpan = document.createElement('span');
                     mainSpan.className = 'ticket-title-main';
-                    mainSpan.textContent = tSplit ? tSplit[1].trim() : cleanTitle;
+                    mainSpan.textContent = mainTxt;
                     titleEl.appendChild(mainSpan);
-                    if (tSplit && tSplit[2].trim()) {
+                    if (subTxt) {
                       var subSpan = document.createElement('span');
                       subSpan.className = 'ticket-title-sub';
-                      subSpan.textContent = tSplit[2].trim();
+                      subSpan.textContent = subTxt;
                       titleEl.appendChild(subSpan);
                     }
                     titleEl.setAttribute('title', cleanTitle);
