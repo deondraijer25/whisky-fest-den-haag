@@ -5757,6 +5757,21 @@ const tickets = await getTickets('den_haag');
     if (vatenmakenTimeSelect) cart[id].timeslot = vatenmakenTimeSelect.value;
 
     if (action === 'plus') {
+      const isSoldOutCard = card.getAttribute('data-soldout') === 'true' || card.classList.contains('ticket-sold-out');
+      if (isSoldOutCard) {
+        if (!card.classList.contains('iws-unlocked') || !unlockedIwsCode) {
+          return;
+        }
+        if ((cart[id].qty || 0) >= 1) {
+          const fb = card.querySelector('.iws-stub-feedback') as HTMLElement | null;
+          if (fb) {
+            fb.style.display = 'block';
+            fb.style.color = '#8A6831';
+            fb.textContent = 'Maximaal 1 exclusief IWS-ledenticket op een uitverkochte sessie.';
+          }
+          return;
+        }
+      }
       cart[id].qty = (cart[id].qty || 0) + 1;
       if (qtyVal) qtyVal.textContent = String(cart[id].qty);
       card.classList.add('selected');
@@ -6951,6 +6966,17 @@ const tickets = await getTickets('den_haag');
         });
       }
       if (match) {
+        if (match.isSoldOut) {
+          const isEntreeItem = !match.category || match.category === 'entree';
+          if (!unlockedIwsCode || !isEntreeItem) {
+            delete cart[id];
+            cartModified = true;
+            return;
+          } else if (item.qty > 1) {
+            item.qty = 1;
+            cartModified = true;
+          }
+        }
         if (match.title && item.title !== match.title) {
           item.title = match.title;
           cartModified = true;
