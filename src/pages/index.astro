@@ -5185,6 +5185,7 @@ const tickets = await getTickets('den_haag');
 
   function updateShop(syncSave: boolean = true) {
     let subtotal = 0;
+    let entreeSubtotal = 0;
     let totalItems = 0;
     let shippingActive = false;
 
@@ -5193,6 +5194,10 @@ const tickets = await getTickets('den_haag');
       if (item && item.qty > 0) {
         subtotal += item.price * item.qty;
         totalItems += item.qty;
+        const cat = String(item.category || "").toLowerCase();
+        if (!cat || cat === "entree" || cat === "ticket") {
+          entreeSubtotal += item.price * item.qty;
+        }
         if (item.category === "botteling" && item.delivery === "shipping") {
           shippingActive = true;
         }
@@ -5202,10 +5207,10 @@ const tickets = await getTickets('den_haag');
     const activeShipping = shippingActive ? 12.50 : 0;
     const activeFee = getActiveCartFee();
     const iwsDiscount = getIwsCartDiscount();
-    const remainingAfterIws = Math.max(0, subtotal - iwsDiscount);
+    const remainingEntreeAfterIws = Math.max(0, entreeSubtotal - iwsDiscount);
     const isAutoNew10 = (sessionStorage.getItem("wf_manual_promo") === "NEW10") && (new Date() <= new Date("2027-01-01T00:00:00+01:00"));
-    const autoPromoDiscount = (isAutoNew10 && remainingAfterIws > 0)
-      ? Math.min(remainingAfterIws, Math.round(remainingAfterIws * 0.10 * 100) / 100)
+    const autoPromoDiscount = (isAutoNew10 && remainingEntreeAfterIws > 0)
+      ? Math.min(remainingEntreeAfterIws, Math.round(remainingEntreeAfterIws * 0.10 * 100) / 100)
       : 0;
     const totalCartDiscount = Math.min(subtotal, iwsDiscount + autoPromoDiscount);
     const finalTotal = Math.max(0, subtotal - totalCartDiscount) + activeFee + activeShipping;
@@ -5849,6 +5854,7 @@ const tickets = await getTickets('den_haag');
 
   function recalcModalTotal() {
     let subtotal = 0;
+    let entreeSubtotal = 0;
     let totalItems = 0;
     let shippingActive = false;
     let hasBotteling = false;
@@ -5858,6 +5864,10 @@ const tickets = await getTickets('den_haag');
       if (item && item.qty > 0) {
         subtotal += item.price * item.qty;
         totalItems += item.qty;
+        const cat = String(item.category || "").toLowerCase();
+        if (!cat || cat === "entree" || cat === "ticket") {
+          entreeSubtotal += item.price * item.qty;
+        }
         if (item.category === "botteling") {
           hasBotteling = true;
           if (item.delivery === "shipping") {
@@ -5930,14 +5940,18 @@ const tickets = await getTickets('den_haag');
       !activePromoCode.startsWith("WS-") &&
       !activePromoCode.startsWith("IWS")
     );
-    if (isSeparatePromo && remainingAfterIwsModal > 0) {
+    const isEntreeOnlyPromo = activePromoCode.toUpperCase() === "NEW10";
+    const eligibleModalBase = isEntreeOnlyPromo
+      ? Math.max(0, entreeSubtotal - iwsDiscModal)
+      : remainingAfterIwsModal;
+    if (isSeparatePromo && eligibleModalBase > 0) {
       if (activePromoType === "percentage" && activePromoValue > 0) {
         extraPromoDisc = Math.min(
-          remainingAfterIwsModal,
-          Math.round(remainingAfterIwsModal * (activePromoValue / 100) * 100) / 100
+          eligibleModalBase,
+          Math.round(eligibleModalBase * (activePromoValue / 100) * 100) / 100
         );
       } else if (activePromoType === "fixed_amount" && activePromoValue > 0) {
-        extraPromoDisc = Math.min(remainingAfterIwsModal, activePromoValue);
+        extraPromoDisc = Math.min(eligibleModalBase, activePromoValue);
       }
     }
 
