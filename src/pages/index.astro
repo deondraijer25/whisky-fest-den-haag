@@ -5249,7 +5249,7 @@ const tickets = await getTickets('den_haag');
                   <div class="cart-stepper">
                     <button type="button" class="sidebar-qty-btn sidebar-qty-minus" data-id="${id}" title="${item.qty === 1 ? 'Verwijderen uit winkelwagen' : 'Kaartje verminderen'}" aria-label="Verminderen">&minus;</button>
                     <span class="sidebar-qty-num">${item.qty}</span>
-                    <button type="button" class="sidebar-qty-btn sidebar-qty-plus" data-id="${id}" title="Kaartje toevoegen" aria-label="Toevoegen">+</button>
+                    <button type="button" class="sidebar-qty-btn sidebar-qty-plus" data-id="${id}" title="Kaartje toevoegen" aria-label="Toevoegen" ${item.qty >= getMaxQtyForTicket(id) ? 'disabled' : ''}>+</button>
                   </div>
                   <span class="cart-item-unit-price">&times; &euro;${item.price.toFixed(2)}</span>
                 </div>
@@ -5320,6 +5320,35 @@ const tickets = await getTickets('den_haag');
 
   
 
+  function getMaxQtyForTicket(id: string): number {
+    const gt = ((window as any).GLOBAL_TICKETS || []).find((t: any) => t.id === id);
+    if (gt) {
+      const cap = parseInt(String(gt.capacity || 0), 10) || 0;
+      const sold = parseInt(String(gt.sold || 0), 10) || 0;
+      if (cap > 0) return Math.max(0, cap - sold);
+    }
+    return Infinity;
+  }
+
+  function syncCardStepperState(id: string) {
+    const card = document.querySelector(`.ticket-stub[data-ticket-id="${id}"]`);
+    if (!card) return;
+    const qty = (cart[id] && cart[id].qty) ? cart[id].qty : 0;
+    const maxQty = getMaxQtyForTicket(id);
+    const qtyVal = card.querySelector('.qty-val');
+    if (qtyVal) qtyVal.textContent = String(qty);
+    const minusBtns = card.querySelectorAll('.minus-btn');
+    minusBtns.forEach(b => { (b as HTMLButtonElement).disabled = qty <= 0; });
+    const plusBtns = card.querySelectorAll('.plus-btn');
+    plusBtns.forEach(b => {
+      const isIwsUnlocked = card.classList.contains('iws-unlocked');
+      const capLimit = isIwsUnlocked ? 1 : maxQty;
+      (b as HTMLButtonElement).disabled = qty >= capLimit;
+    });
+    if (qty > 0) card.classList.add('selected');
+    else card.classList.remove('selected');
+  }
+
   // Delegated click listener for direct quantity adjustments (+ and -) in sidebar cart
   if (cartItemsContainer) {
     cartItemsContainer.addEventListener('click', (e) => {
@@ -5335,6 +5364,13 @@ const tickets = await getTickets('den_haag');
 
       const isPlus = btn.classList.contains('sidebar-qty-plus');
       if (isPlus) {
+        const cardEl = document.querySelector(`.ticket-stub[data-ticket-id="${id}"]`);
+        const isIwsUnlocked = cardEl?.classList.contains('iws-unlocked');
+        const maxQty = isIwsUnlocked ? 1 : getMaxQtyForTicket(id);
+        if ((cart[id].qty || 0) >= maxQty) {
+          btn.disabled = true;
+          return;
+        }
         cart[id].qty = (cart[id].qty || 0) + 1;
       } else {
         if (cart[id].qty > 1) {
@@ -5345,15 +5381,7 @@ const tickets = await getTickets('den_haag');
         }
       }
 
-      // Synchronize corresponding ticket-stub on the page
-      const card = document.querySelector(`.ticket-stub[data-ticket-id="${id}"]`);
-      if (card) {
-        const qtyVal = card.querySelector('.qty-val');
-        if (qtyVal) qtyVal.textContent = String(cart[id].qty);
-        if (cart[id].qty > 0) card.classList.add('selected');
-        else card.classList.remove('selected');
-      }
-
+      syncCardStepperState(id);
       updateShop();
     });
   }
@@ -5776,16 +5804,20 @@ const tickets = await getTickets('den_haag');
           }
           return;
         }
+      } else {
+        const maxQty = getMaxQtyForTicket(id);
+        if ((cart[id].qty || 0) >= maxQty) {
+          syncCardStepperState(id);
+          return;
+        }
       }
       cart[id].qty = (cart[id].qty || 0) + 1;
-      if (qtyVal) qtyVal.textContent = String(cart[id].qty);
-      card.classList.add('selected');
+      syncCardStepperState(id);
       updateShop();
     } else if (action === 'minus') {
       if (cart[id] && cart[id].qty > 0) {
         cart[id].qty -= 1;
-        if (qtyVal) qtyVal.textContent = String(cart[id].qty);
-        if (cart[id].qty === 0) card.classList.remove('selected');
+        syncCardStepperState(id);
         updateShop();
       }
     }
@@ -7354,6 +7386,7 @@ const tickets = await getTickets('den_haag');
 
     // Update total on proceed button
     let subtotal = 0;
+    let entreeSubtotalUp = 0;
     let totalItems = 0;
     let shippingActive = false;
     Object.keys(cart).forEach(id => {
@@ -7361,6 +7394,10 @@ const tickets = await getTickets('den_haag');
       if (it && it.qty > 0) {
         subtotal += it.price * it.qty;
         totalItems += it.qty;
+        const cat = String(it.category || "").toLowerCase();
+        if (!cat || cat === "entree" || cat === "ticket") {
+          entreeSubtotalUp += it.price * it.qty;
+        }
         if (it.category === "botteling" && it.delivery === "shipping") {
           shippingActive = true;
         }
@@ -7369,10 +7406,10 @@ const tickets = await getTickets('den_haag');
     const activeShipping = shippingActive ? 12.50 : 0;
     const activeFee = getActiveCartFee();
     const iwsDisc = getIwsCartDiscount();
-    const remainingAfterIwsUp = Math.max(0, subtotal - iwsDisc);
+    const remainingEntreeUp = Math.max(0, entreeSubtotalUp - iwsDisc);
     const isAutoNew10 = (sessionStorage.getItem("wf_manual_promo") === "NEW10") && (new Date() <= new Date("2027-01-01T00:00:00+01:00"));
-    const autoPromoDisc = (isAutoNew10 && remainingAfterIwsUp > 0)
-      ? Math.min(remainingAfterIwsUp, Math.round(remainingAfterIwsUp * 0.10 * 100) / 100)
+    const autoPromoDisc = (isAutoNew10 && remainingEntreeUp > 0)
+      ? Math.min(remainingEntreeUp, Math.round(remainingEntreeUp * 0.10 * 100) / 100)
       : 0;
     const totalCartDisc = Math.min(subtotal, iwsDisc + autoPromoDisc);
     const finalTotal = Math.max(0, subtotal - totalCartDisc) + activeFee + activeShipping;
