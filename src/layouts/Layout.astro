@@ -302,16 +302,41 @@ const orgSchema = {
         }
 
         function fetchFromCatalogFallback() {
-          return fetch('https://whiskytix-r1qq.vercel.app/api/catalog?city=denhaag')
-          .then(function(res) {
+          var isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+          var primaryUrl = isLocal ? 'https://whiskytix-r1qq.vercel.app/api/catalog?city=denhaag' : '/api/catalog?city=denhaag';
+          var fallbackUrl = 'https://whiskytix-r1qq.vercel.app/api/catalog?city=denhaag';
+          function parseRes(res) {
             if (!res.ok) throw new Error('Catalog status ' + res.status);
             return res.json();
+          }
+          return fetch(primaryUrl)
+          .then(parseRes)
+          .catch(function() {
+            if (primaryUrl === fallbackUrl) return null;
+            return fetch(fallbackUrl).then(parseRes);
           })
           .then(function(catData) {
             if (!catData || !Array.isArray(catData.items) || catData.items.length === 0) {
               return [];
             }
             return catData.items.map(function(item) {
+              var rawStatus = String(item.statusText || '').toLowerCase().trim();
+              var statusBadge = '';
+              if (rawStatus === 'concept (verborgen)' || rawStatus === 'hidden' || rawStatus === 'concept' || rawStatus === 'draft') {
+                statusBadge = 'hidden';
+              } else if (rawStatus === 'comingsoon' || rawStatus === 'coming-soon' || rawStatus === 'coming_soon' || rawStatus === 'binnenkort') {
+                statusBadge = 'coming-soon';
+              } else if (item.isSoldOut || rawStatus === 'sold-out' || rawStatus === 'uitverkocht') {
+                statusBadge = 'sold-out';
+              } else if (rawStatus === 'popular' || rawStatus === 'populair') {
+                statusBadge = 'popular';
+              } else if (rawStatus === 'limited' || rawStatus === 'laatste kaarten') {
+                statusBadge = 'limited';
+              } else if (rawStatus === 'selling-fast' || rawStatus === 'snel uitverkocht') {
+                statusBadge = 'selling-fast';
+              } else if (rawStatus === 'none' || rawStatus === 'geen') {
+                statusBadge = 'none';
+              }
               return {
                 id: item.id,
                 properties: {
@@ -320,7 +345,7 @@ const orgSchema = {
                   capacity: item.capacity || 0,
                   sold: item.sold || 0,
                   is_sold_out: Boolean(item.isSoldOut),
-                  status_badge: item.statusText === 'Concept (Verborgen)' ? 'hidden' : (item.isSoldOut ? 'sold-out' : ''),
+                  status_badge: statusBadge,
                   day: item.day || 'all',
                   daypart: item.daypart || 'all',
                   date_label: item.dateStr || '',
@@ -557,17 +582,42 @@ const orgSchema = {
                     if (locVal && accessText) locVal.textContent = accessText;
                   }
 
+                  var isComingSoon = badge === 'coming-soon' || badge === 'comingsoon' || badge === 'coming_soon';
+                  card.classList.remove('coming-soon', 'popular', 'limited', 'selling-fast');
+                  var topMetaEl = card.querySelector('.ticket-top-meta');
+                  var existingBadgeEl = topMetaEl ? topMetaEl.querySelector('.status-badge:not(.iws-unlocked-badge)') : null;
+                  var badgeLabelMap = {
+                    'coming-soon': 'BINNENKORT BEKEND',
+                    'selling-fast': 'SNEL UITVERKOCHT',
+                    'popular': 'POPULAIR',
+                    'limited': 'LAATSTE KAARTEN'
+                  };
+                  var targetBadgeText = (!isSoldOut && badgeLabelMap[badge]) ? badgeLabelMap[badge] : '';
+                  if (targetBadgeText && topMetaEl) {
+                    card.classList.add(badge);
+                    if (!existingBadgeEl) {
+                      existingBadgeEl = document.createElement('span');
+                      topMetaEl.appendChild(existingBadgeEl);
+                    }
+                    existingBadgeEl.className = 'status-badge ' + badge;
+                    existingBadgeEl.textContent = targetBadgeText;
+                  } else if (existingBadgeEl && !cleanTitle.toLowerCase().includes('vip')) {
+                    existingBadgeEl.remove();
+                  }
+
                   if (isSoldOut) {
                     card.classList.add('ticket-sold-out');
                     card.setAttribute('data-soldout', 'true');
-                    var qtySel = card.querySelector('.qty-selector:not(.iws-member-qty-selector)');
-                    if (qtySel) {
+                    var qtyOrCs = card.querySelector('.qty-selector:not(.iws-member-qty-selector), .coming-soon-box');
+                    if (qtyOrCs) {
                       var soldBox = card.querySelector('.sold-out-box');
                       if (!soldBox) {
                         var newSold = document.createElement('div');
                         newSold.className = 'sold-out-box';
                         newSold.innerHTML = '<span class="sold-out-text">UITVERKOCHT</span>';
-                        qtySel.replaceWith(newSold);
+                        qtyOrCs.replaceWith(newSold);
+                      } else {
+                        qtyOrCs.remove();
                       }
                     }
                     if (category === 'entree') {
@@ -597,15 +647,25 @@ const orgSchema = {
                         stubEnd.appendChild(iwsSel);
                       }
                     }
+                  } else if (isComingSoon) {
+                    card.classList.remove('ticket-sold-out');
+                    card.setAttribute('data-soldout', 'false');
+                    var activeQtyOrSold = card.querySelector('.qty-selector:not(.iws-member-qty-selector), .sold-out-box');
+                    if (activeQtyOrSold && !card.querySelector('.coming-soon-box')) {
+                      var csBox = document.createElement('div');
+                      csBox.className = 'coming-soon-box';
+                      csBox.innerHTML = '<span class="coming-soon-text">BINNENKORT</span>';
+                      activeQtyOrSold.replaceWith(csBox);
+                    }
                   } else {
                     card.classList.remove('ticket-sold-out');
                     card.setAttribute('data-soldout', 'false');
-                    var existingSoldBox = card.querySelector('.sold-out-box');
-                    if (existingSoldBox && !card.querySelector('.qty-selector:not(.iws-member-qty-selector)')) {
+                    var existingBlockedBox = card.querySelector('.sold-out-box, .coming-soon-box');
+                    if (existingBlockedBox && !card.querySelector('.qty-selector:not(.iws-member-qty-selector)')) {
                       var restoredQty = document.createElement('div');
                       restoredQty.className = 'qty-selector';
                       restoredQty.innerHTML = '<button type="button" class="qty-btn minus-btn" data-action="minus" aria-label="Aantal verlagen" disabled>&minus;</button><span class="qty-val" id="qty-' + r.id + '">0</span><button type="button" class="qty-btn plus-btn" data-action="plus" aria-label="Aantal verhogen">&plus;</button>';
-                      existingSoldBox.replaceWith(restoredQty);
+                      existingBlockedBox.replaceWith(restoredQty);
                     }
                   }
                 }
@@ -938,6 +998,16 @@ const orgSchema = {
               });
             }
 
+            // Prune deleted/hidden programma rows when full catalog is loaded
+            if (records.length >= 20) {
+              document.querySelectorAll('.agenda-row-item').forEach(function(row) {
+                var rowId = row.getAttribute('data-ticket-id') || (row.querySelector('.btn-table-buy') ? row.querySelector('.btn-table-buy').getAttribute('data-ticket-id') : '');
+                if (rowId && /^[a-f0-9]{20,30}$/i.test(rowId) && !matchedRows.has(row)) {
+                  row.remove();
+                }
+              });
+            }
+
             // Re-sort homepage ticket stubs by category, day, and time
             var shopList = document.getElementById('shop-tickets-list');
             if (shopList) {
@@ -1017,56 +1087,39 @@ const orgSchema = {
         }
 
         function syncLiveStands() {
-          fetch(GHL_API_BASE + '/objects/custom_objects.festival_standhouders/records/search', {
-            method: 'POST',
-            headers: {
-              'Authorization': 'Bearer ' + GHL_API_KEY,
-              'Version': '2021-07-28',
-              'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-              locationId: GHL_LOCATION_ID,
-              page: 1,
-              pageLimit: 250,
-              filters: [{ field: 'properties.festival_city', operator: 'eq', value: 'den_haag' }],
-              searchAfter: []
-            })
-          })
+          var isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+          var primaryUrl = isLocal ? 'https://whiskytix-r1qq.vercel.app/api/stands?city=denhaag' : '/api/stands?city=denhaag';
+          var fallbackUrl = 'https://whiskytix-r1qq.vercel.app/api/stands?city=denhaag';
+
+          fetch(primaryUrl)
           .then(function(res) {
-            if (!res.ok) return null;
+            if (!res.ok) throw new Error('Stands status ' + res.status);
             return res.json();
           })
-          .then(function(data) {
-            var records = (data && (data.customObjectRecords || data.records)) || [];
-            if (records.length === 0) {
-              return fetch(GHL_API_BASE + '/objects/custom_objects.festival_standhouders/records/search', {
-                method: 'POST',
-                headers: {
-                  'Authorization': 'Bearer ' + GHL_API_KEY,
-                  'Version': '2021-07-28',
-                  'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                  locationId: GHL_LOCATION_ID,
-                  page: 1,
-                  pageLimit: 250,
-                  searchAfter: []
-                })
-              })
-              .then(function(fbRes) { return fbRes.ok ? fbRes.json() : null; })
-              .then(function(fbData) {
-                var allRecs = (fbData && (fbData.customObjectRecords || fbData.records)) || [];
-                return allRecs.filter(function(r) {
-                  var p = r.properties || r;
-                  var c = String(p.festival_city || '').toLowerCase().trim();
-                  return c === 'den_haag' || c === 'den haag' || c.indexOf('haag') !== -1;
-                });
-              });
-            }
-            return records;
+          .catch(function() {
+            if (primaryUrl === fallbackUrl) return null;
+            return fetch(fallbackUrl).then(function(res) { return res.ok ? res.json() : null; });
           })
-          .then(function(records) {
-            if (!Array.isArray(records) || records.length === 0) return;
+          .then(function(data) {
+            var items = (data && Array.isArray(data.items)) ? data.items : [];
+            if (items.length === 0) return;
+
+            var records = items.map(function(item) {
+              return {
+                id: item.recordId || item.id,
+                properties: {
+                  stand_id: item.id,
+                  name: item.name,
+                  exhibitor_name: item.name,
+                  category: item.category,
+                  brands: Array.isArray(item.brands) ? item.brands.join(', ') : '',
+                  stand_description: item.description || '',
+                  hall: item.hall || '',
+                  is_not_on_map: item.isNotOnMap ? 'true' : 'false',
+                  festival_city: 'den_haag'
+                }
+              };
+            });
 
             window.__LIVE_GHL_STANDS__ = records;
             window.dispatchEvent(new CustomEvent('ghl:stands-updated', { detail: records }));
