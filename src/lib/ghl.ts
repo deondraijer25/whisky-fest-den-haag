@@ -206,13 +206,18 @@ export async function getTickets(city: string = 'den_haag'): Promise<TicketItem[
       const isSoldOut = parseGhlBoolean(p.is_sold_out);
       const capacity = parseInt(p.capacity, 10) || 0;
       const sold = parseInt(p.sold, 10) || 0;
-      const effectiveSoldOut = isSoldOut || (capacity > 0 && sold >= capacity);
+      const rawBadge = String(p.status_badge || '').toLowerCase().trim();
+      const effectiveSoldOut = isSoldOut || rawBadge === 'sold_out' || rawBadge === 'sold-out' || (capacity > 0 && sold >= capacity);
 
-      let statusBadge: 'sold-out' | 'limited' | 'popular' | 'selling-fast' | undefined = undefined;
+      let statusBadge: 'sold-out' | 'limited' | 'popular' | 'selling-fast' | 'coming-soon' | undefined = undefined;
       if (effectiveSoldOut) {
         statusBadge = 'sold-out';
-      } else if (p.status_badge && p.status_badge !== 'none') {
-        statusBadge = p.status_badge;
+      } else if (rawBadge === 'comingsoon' || rawBadge === 'coming-soon' || rawBadge === 'coming_soon') {
+        statusBadge = 'coming-soon';
+      } else if (rawBadge === 'selling_fast' || rawBadge === 'selling-fast') {
+        statusBadge = 'selling-fast';
+      } else if (rawBadge && rawBadge !== 'none') {
+        statusBadge = rawBadge as any;
       }
 
       return {

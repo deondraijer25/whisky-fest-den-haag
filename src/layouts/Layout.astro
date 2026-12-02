@@ -326,13 +326,13 @@ const orgSchema = {
                 statusBadge = 'hidden';
               } else if (rawStatus === 'comingsoon' || rawStatus === 'coming-soon' || rawStatus === 'coming_soon' || rawStatus === 'binnenkort') {
                 statusBadge = 'coming-soon';
-              } else if (item.isSoldOut || rawStatus === 'sold-out' || rawStatus === 'uitverkocht') {
+              } else if (item.isSoldOut || rawStatus === 'sold-out' || rawStatus === 'sold_out' || rawStatus === 'uitverkocht') {
                 statusBadge = 'sold-out';
               } else if (rawStatus === 'popular' || rawStatus === 'populair') {
                 statusBadge = 'popular';
               } else if (rawStatus === 'limited' || rawStatus === 'laatste kaarten') {
                 statusBadge = 'limited';
-              } else if (rawStatus === 'selling-fast' || rawStatus === 'snel uitverkocht') {
+              } else if (rawStatus === 'selling-fast' || rawStatus === 'selling_fast' || rawStatus === 'snel uitverkocht') {
                 statusBadge = 'selling-fast';
               } else if (rawStatus === 'none' || rawStatus === 'geen') {
                 statusBadge = 'none';
