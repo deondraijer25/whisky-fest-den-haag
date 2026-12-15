@@ -5204,14 +5204,42 @@ const tickets = await getTickets('den_haag');
       }
     });
 
+    function getStoredManualPromoObj(): { code: string; type: 'percentage' | 'fixed_amount'; value: number } | null {
+      try {
+        const rawMeta = sessionStorage.getItem("wf_manual_promo_meta");
+        if (rawMeta) {
+          const parsed = JSON.parse(rawMeta);
+          if (parsed && parsed.code && Number(parsed.value) > 0) {
+            return {
+              code: String(parsed.code).trim().toUpperCase(),
+              type: parsed.type === "fixed_amount" ? "fixed_amount" : "percentage",
+              value: Number(parsed.value) || 0,
+            };
+          }
+        }
+      } catch {}
+      const rawCode = (sessionStorage.getItem("wf_manual_promo") || "").trim().toUpperCase();
+      if (rawCode === "NEW10" && new Date() <= new Date("2027-01-01T00:00:00+01:00")) {
+        return { code: "NEW10", type: "percentage", value: 10 };
+      }
+      return null;
+    }
+
     const activeShipping = shippingActive ? 12.50 : 0;
     const activeFee = getActiveCartFee();
     const iwsDiscount = getIwsCartDiscount();
-    const remainingEntreeAfterIws = Math.max(0, entreeSubtotal - iwsDiscount);
-    const isAutoNew10 = (sessionStorage.getItem("wf_manual_promo") === "NEW10") && (new Date() <= new Date("2027-01-01T00:00:00+01:00"));
-    const autoPromoDiscount = (isAutoNew10 && remainingEntreeAfterIws > 0)
-      ? Math.min(remainingEntreeAfterIws, Math.round(remainingEntreeAfterIws * 0.10 * 100) / 100)
-      : 0;
+    const storedManualPromo = getStoredManualPromoObj();
+    let autoPromoDiscount = 0;
+    if (storedManualPromo && subtotal > 0) {
+      const eligibleBase = storedManualPromo.code === "NEW10"
+        ? Math.max(0, entreeSubtotal - iwsDiscount)
+        : Math.max(0, subtotal - iwsDiscount);
+      if (eligibleBase > 0) {
+        autoPromoDiscount = storedManualPromo.type === "percentage"
+          ? Math.min(eligibleBase, Math.round(eligibleBase * (storedManualPromo.value / 100) * 100) / 100)
+          : Math.min(eligibleBase, storedManualPromo.value);
+      }
+    }
     const totalCartDiscount = Math.min(subtotal, iwsDiscount + autoPromoDiscount);
     const finalTotal = Math.max(0, subtotal - totalCartDiscount) + activeFee + activeShipping;
 
@@ -5266,22 +5294,25 @@ const tickets = await getTickets('den_haag');
     if (subtotalEl) subtotalEl.innerHTML = `&euro;${subtotal.toFixed(2)}`;
     if (receiptIwsDiscountRow && receiptIwsDiscountEl) {
       const labelSpan = receiptIwsDiscountRow.querySelector(".calc-label");
-      if (iwsDiscount > 0 && autoPromoDiscount > 0) {
-        if (labelSpan) labelSpan.textContent = "IWS Ledenkorting + NEW10 (10%):";
+      const promoSuffix = storedManualPromo
+        ? (storedManualPromo.type === "percentage" ? `${storedManualPromo.value}%` : `€${storedManualPromo.value.toFixed(2).replace('.', ',')}`)
+        : "";
+      if (iwsDiscount > 0 && autoPromoDiscount > 0 && storedManualPromo) {
+        if (labelSpan) labelSpan.textContent = `IWS Ledenkorting + ${storedManualPromo.code} (${promoSuffix}):`;
         receiptIwsDiscountRow.style.display = "flex";
         receiptIwsDiscountEl.innerHTML = `- &euro;${totalCartDiscount.toFixed(2)}`;
       } else if (iwsDiscount > 0) {
         if (labelSpan) labelSpan.textContent = "IWS Ledenkorting (1x gratis ticket):";
         receiptIwsDiscountRow.style.display = "flex";
         receiptIwsDiscountEl.innerHTML = `- &euro;${iwsDiscount.toFixed(2)}`;
-      } else if (autoPromoDiscount > 0) {
-        if (labelSpan) labelSpan.textContent = "Kortingscode (NEW10 - 10%):";
+      } else if (autoPromoDiscount > 0 && storedManualPromo) {
+        if (labelSpan) labelSpan.textContent = `Kortingscode (${storedManualPromo.code} - ${promoSuffix}):`;
         receiptIwsDiscountRow.style.display = "flex";
         receiptIwsDiscountEl.innerHTML = `- &euro;${autoPromoDiscount.toFixed(2)}`;
-      } else if (isAutoNew10) {
-        if (labelSpan) labelSpan.textContent = "Kortingscode (NEW10 - 10% actief):";
+      } else if (storedManualPromo) {
+        if (labelSpan) labelSpan.textContent = `Kortingscode (${storedManualPromo.code} actief):`;
         receiptIwsDiscountRow.style.display = "flex";
-        receiptIwsDiscountEl.innerHTML = `- 10%`;
+        receiptIwsDiscountEl.innerHTML = `- ${promoSuffix}`;
       } else {
         receiptIwsDiscountRow.style.display = "none";
       }
@@ -5945,19 +5976,40 @@ const tickets = await getTickets('den_haag');
     const iwsDiscModal = unlockedIwsCode ? Math.min(subtotal, getIwsCartDiscount(true)) : 0;
     const remainingAfterIwsModal = Math.max(0, subtotal - iwsDiscModal);
 
-    if (!activePromoCode && (sessionStorage.getItem("wf_manual_promo") === "NEW10") && (new Date() <= new Date("2027-01-01T00:00:00+01:00"))) {
-      activePromoCode = "NEW10";
-      activePromoType = "percentage";
-      activePromoValue = 10;
+    let storedModalPromo: { code: string; type: 'percentage' | 'fixed_amount'; value: number } | null = null;
+    try {
+      const rawMeta = sessionStorage.getItem("wf_manual_promo_meta");
+      if (rawMeta) {
+        const parsed = JSON.parse(rawMeta);
+        if (parsed && parsed.code && Number(parsed.value) > 0) {
+          storedModalPromo = {
+            code: String(parsed.code).trim().toUpperCase(),
+            type: parsed.type === "fixed_amount" ? "fixed_amount" : "percentage",
+            value: Number(parsed.value) || 0,
+          };
+        }
+      }
+    } catch {}
+    if (!storedModalPromo && (sessionStorage.getItem("wf_manual_promo") === "NEW10") && (new Date() <= new Date("2027-01-01T00:00:00+01:00"))) {
+      storedModalPromo = { code: "NEW10", type: "percentage", value: 10 };
+    }
+
+    if (!activePromoCode && storedModalPromo) {
+      activePromoCode = storedModalPromo.code;
+      activePromoType = storedModalPromo.type;
+      activePromoValue = storedModalPromo.value;
       const pInput = document.getElementById("checkout-promo-code") as HTMLInputElement;
       const pMsg = document.getElementById("promo-status-msg");
-      if (pInput && !pInput.value) pInput.value = "NEW10";
+      if (pInput && !pInput.value) pInput.value = activePromoCode;
       if (pMsg) {
+        const promoValLabel = activePromoType === "percentage"
+          ? `${activePromoValue}% korting`
+          : `€${activePromoValue.toFixed(2).replace('.', ',')} korting`;
         pMsg.style.display = "block";
         pMsg.style.color = "var(--success-green)";
         pMsg.textContent = unlockedIwsCode
-          ? `✓ IWS (${unlockedIwsCode}) + NEW10 (10% over resterend bedrag) gecombineerd!`
-          : "✓ Kortingscode NEW10 (10% korting) toegepast!";
+          ? `IWS (${unlockedIwsCode}) + ${activePromoCode} (${promoValLabel}) gecombineerd.`
+          : `Kortingscode ${activePromoCode} (${promoValLabel}) toegepast.`;
       }
     } else if (!unlockedIwsCode && (activePromoCode.startsWith("WS-") || activePromoCode.startsWith("IWS"))) {
       activePromoCode = "";
@@ -6088,24 +6140,11 @@ const tickets = await getTickets('den_haag');
         localStorage.removeItem("wf_auto_promo");
         sessionStorage.removeItem("wf_auto_promo");
         sessionStorage.removeItem("wf_manual_promo");
+        sessionStorage.removeItem("wf_manual_promo_meta");
         promoMsg.style.display = "none";
         updateShop();
         recalcModalTotal();
-        return;
-      }
-
-      if (code === "NEW10" && new Date() <= new Date("2027-01-01T00:00:00+01:00")) {
-        activePromoCode = "NEW10";
-        activePromoType = "percentage";
-        activePromoValue = 10;
-        sessionStorage.setItem("wf_manual_promo", "NEW10");
-        promoMsg.style.display = "block";
-        promoMsg.style.color = "var(--success-green)";
-        promoMsg.textContent = unlockedIwsCode
-          ? `✓ NEW10 (10% over resterend bedrag) gecombineerd met IWS (${unlockedIwsCode})!`
-          : "✓ Kortingscode NEW10 (10% korting) toegepast!";
-        updateShop();
-        recalcModalTotal();
+        window.dispatchEvent(new CustomEvent("cart-updated"));
         return;
       }
 
@@ -6133,21 +6172,25 @@ const tickets = await getTickets('den_haag');
                 if (iwsCodeInput) iwsCodeInput.value = unlockedIwsCode;
                 applyIwsUnlockToCards(data.message);
               } else {
-                activePromoCode = data.code || code;
+                activePromoCode = String(data.code || code).trim().toUpperCase();
                 activePromoType = data.type === "percentage" ? "percentage" : "fixed_amount";
                 activePromoValue = Number(data.value) || 0;
-                if (activePromoCode === "NEW10") {
-                  sessionStorage.setItem("wf_manual_promo", "NEW10");
-                }
+                sessionStorage.setItem("wf_manual_promo", activePromoCode);
+                sessionStorage.setItem("wf_manual_promo_meta", JSON.stringify({
+                  code: activePromoCode,
+                  type: activePromoType,
+                  value: activePromoValue,
+                }));
               }
               promoMsg.style.display = "block";
               promoMsg.style.color = "var(--success-green)";
               const hasStacked = Boolean(unlockedIwsCode) && Boolean(activePromoCode && activePromoCode !== unlockedIwsCode && !activePromoCode.startsWith("WS-"));
               promoMsg.textContent = hasStacked
-                ? `✓ IWS (${unlockedIwsCode}) + ${activePromoCode} gecombineerd!`
-                : (data.message || `✓ Kortingscode ${data.code || code} toegepast.`);
+                ? `IWS (${unlockedIwsCode}) + ${activePromoCode} gecombineerd.`
+                : (data.message || `Kortingscode ${data.code || code} toegepast.`);
               updateShop();
               recalcModalTotal();
+              window.dispatchEvent(new CustomEvent("cart-updated"));
               return;
             } else if (data && !data.valid && data.message) {
               serverRejectionMsg = data.message;
@@ -6167,11 +6210,13 @@ const tickets = await getTickets('den_haag');
         activePromoType = "percentage";
         activePromoValue = 10;
         sessionStorage.setItem("wf_manual_promo", "NEW10");
+        sessionStorage.setItem("wf_manual_promo_meta", JSON.stringify({ code: "NEW10", type: "percentage", value: 10 }));
         promoMsg.style.display = "block";
         promoMsg.style.color = "var(--success-green)";
-        promoMsg.textContent = "✓ Kortingscode NEW10 (10% korting) toegepast!";
+        promoMsg.textContent = "Kortingscode NEW10 (10% korting) toegepast.";
         updateShop();
         recalcModalTotal();
+        window.dispatchEvent(new CustomEvent("cart-updated"));
         return;
       }
 
@@ -6180,10 +6225,13 @@ const tickets = await getTickets('den_haag');
         activePromoType = "fixed_amount";
         activePromoValue = 50.00;
         promoDiscount = 50.00;
+        sessionStorage.setItem("wf_manual_promo", code);
+        sessionStorage.setItem("wf_manual_promo_meta", JSON.stringify({ code, type: "fixed_amount", value: 50.00 }));
         promoMsg.style.display = "block";
         promoMsg.style.color = "var(--success-green)";
-        promoMsg.textContent = "✓ Cadeaubon toegepast: €50,00 korting verwerkt.";
+        promoMsg.textContent = "Cadeaubon toegepast: €50,00 korting verwerkt.";
         recalcModalTotal();
+        window.dispatchEvent(new CustomEvent("cart-updated"));
         return;
       }
 
@@ -6191,10 +6239,13 @@ const tickets = await getTickets('den_haag');
       activePromoCode = "";
       activePromoType = "";
       activePromoValue = 0;
+      sessionStorage.removeItem("wf_manual_promo");
+      sessionStorage.removeItem("wf_manual_promo_meta");
       promoMsg.style.display = "block";
       promoMsg.style.color = "#d9534f";
-      promoMsg.textContent = serverRejectionMsg || "✗ Ongeldige code of lidnummer. Probeer het opnieuw.";
+      promoMsg.textContent = serverRejectionMsg || "Ongeldige code of lidnummer. Probeer het opnieuw.";
       recalcModalTotal();
+      window.dispatchEvent(new CustomEvent("cart-updated"));
     });
 
     // Clear legacy auto-promo so visitors manually enter NEW10 at checkout
@@ -7310,18 +7361,42 @@ const tickets = await getTickets('den_haag');
 
   window.openCheckoutModal = openCheckoutModal;
   function openCheckoutModal() {
-    const manualPromo = (sessionStorage.getItem("wf_manual_promo") || "").trim().toUpperCase();
-    if (manualPromo === "NEW10" && new Date() <= new Date("2027-01-01T00:00:00+01:00")) {
-      activePromoCode = "NEW10";
-      activePromoType = "percentage";
-      activePromoValue = 10;
-      if (promoInput) promoInput.value = "NEW10";
+    const storedIws = (sessionStorage.getItem("wf_iws_code") || "").trim();
+    if (storedIws && !unlockedIwsCode) {
+      unlockedIwsCode = storedIws;
+    }
+    let storedPromo: { code: string; type: 'percentage' | 'fixed_amount'; value: number } | null = null;
+    try {
+      const rawMeta = sessionStorage.getItem("wf_manual_promo_meta");
+      if (rawMeta) {
+        const parsed = JSON.parse(rawMeta);
+        if (parsed && parsed.code && Number(parsed.value) > 0) {
+          storedPromo = {
+            code: String(parsed.code).trim().toUpperCase(),
+            type: parsed.type === "fixed_amount" ? "fixed_amount" : "percentage",
+            value: Number(parsed.value) || 0,
+          };
+        }
+      }
+    } catch {}
+    if (!storedPromo) {
+      const manualPromo = (sessionStorage.getItem("wf_manual_promo") || "").trim().toUpperCase();
+      if (manualPromo === "NEW10" && new Date() <= new Date("2027-01-01T00:00:00+01:00")) {
+        storedPromo = { code: "NEW10", type: "percentage", value: 10 };
+      }
+    }
+
+    if (storedPromo) {
+      activePromoCode = storedPromo.code;
+      activePromoType = storedPromo.type;
+      activePromoValue = storedPromo.value;
+      if (promoInput) promoInput.value = storedPromo.code;
     } else if (unlockedIwsCode && !activePromoCode) {
       if (promoInput && !promoInput.value) promoInput.value = "";
       if (promoMsg) {
         promoMsg.style.display = "block";
         promoMsg.style.color = "var(--success-green)";
-        promoMsg.textContent = `✓ IWS-ledenkorting (${unlockedIwsCode}) is actief. Heeft u ook een kortingscode? Vul deze hierboven in.`;
+        promoMsg.textContent = `IWS-ledenkorting (${unlockedIwsCode}) is actief. Heeft u ook een kortingscode? Vul deze hierboven in.`;
       }
     } else if (!activePromoCode) {
       promoDiscount = 0;
@@ -7406,11 +7481,34 @@ const tickets = await getTickets('den_haag');
     const activeShipping = shippingActive ? 12.50 : 0;
     const activeFee = getActiveCartFee();
     const iwsDisc = getIwsCartDiscount();
-    const remainingEntreeUp = Math.max(0, entreeSubtotalUp - iwsDisc);
-    const isAutoNew10 = (sessionStorage.getItem("wf_manual_promo") === "NEW10") && (new Date() <= new Date("2027-01-01T00:00:00+01:00"));
-    const autoPromoDisc = (isAutoNew10 && remainingEntreeUp > 0)
-      ? Math.min(remainingEntreeUp, Math.round(remainingEntreeUp * 0.10 * 100) / 100)
-      : 0;
+    let upsellPromo: { code: string; type: 'percentage' | 'fixed_amount'; value: number } | null = null;
+    try {
+      const rawMeta = sessionStorage.getItem("wf_manual_promo_meta");
+      if (rawMeta) {
+        const parsed = JSON.parse(rawMeta);
+        if (parsed && parsed.code && Number(parsed.value) > 0) {
+          upsellPromo = {
+            code: String(parsed.code).trim().toUpperCase(),
+            type: parsed.type === "fixed_amount" ? "fixed_amount" : "percentage",
+            value: Number(parsed.value) || 0,
+          };
+        }
+      }
+    } catch {}
+    if (!upsellPromo && (sessionStorage.getItem("wf_manual_promo") === "NEW10") && (new Date() <= new Date("2027-01-01T00:00:00+01:00"))) {
+      upsellPromo = { code: "NEW10", type: "percentage", value: 10 };
+    }
+    let autoPromoDisc = 0;
+    if (upsellPromo && subtotal > 0) {
+      const eligibleUpBase = upsellPromo.code === "NEW10"
+        ? Math.max(0, entreeSubtotalUp - iwsDisc)
+        : Math.max(0, subtotal - iwsDisc);
+      if (eligibleUpBase > 0) {
+        autoPromoDisc = upsellPromo.type === "percentage"
+          ? Math.min(eligibleUpBase, Math.round(eligibleUpBase * (upsellPromo.value / 100) * 100) / 100)
+          : Math.min(eligibleUpBase, upsellPromo.value);
+      }
+    }
     const totalCartDisc = Math.min(subtotal, iwsDisc + autoPromoDisc);
     const finalTotal = Math.max(0, subtotal - totalCartDisc) + activeFee + activeShipping;
     if (upsellModalProceed) {

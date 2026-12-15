@@ -1527,15 +1527,43 @@ const isAccount = pathname.startsWith("/account");
     else if (totalCount > 5) serviceFee = 4.50;
     const hasShipping = items.some((item: any) => item.category === 'botteling' && item.delivery === 'shipping');
     const shippingFee = hasShipping ? 12.50 : 0;
-    const promoRaw = (sessionStorage.getItem('wf_manual_promo') || '').trim().toUpperCase();
+    const entreeSubtotal = items
+      .filter((item: any) => !item.category || item.category === 'entree' || item.category === 'ticket')
+      .reduce((acc: number, item: any) => acc + ((item.price || 0) * (item.qty || 0)), 0);
     const iwsCode = (sessionStorage.getItem('wf_iws_code') || '').trim();
-    const isNew10 = promoRaw === 'NEW10' && new Date() <= new Date('2027-01-01T00:00:00+01:00');
     const iwsDiscountAmt = (iwsCode && subtotal > 0) ? Math.min(subtotal, 55.00) : 0;
-    const remainingAfterIws = Math.max(0, subtotal - iwsDiscountAmt);
-    const new10DiscountAmt = (isNew10 && remainingAfterIws > 0)
-      ? Math.min(remainingAfterIws, Math.round(remainingAfterIws * 0.10 * 100) / 100)
-      : 0;
-    const discountAmt = Math.min(subtotal, iwsDiscountAmt + new10DiscountAmt);
+    let manualPromoObj: { code: string; type: string; value: number } | null = null;
+    try {
+      const rawMeta = sessionStorage.getItem('wf_manual_promo_meta');
+      if (rawMeta) {
+        const parsed = JSON.parse(rawMeta);
+        if (parsed && parsed.code && Number(parsed.value) > 0) {
+          manualPromoObj = {
+            code: String(parsed.code).trim().toUpperCase(),
+            type: parsed.type === 'fixed_amount' ? 'fixed_amount' : 'percentage',
+            value: Number(parsed.value) || 0,
+          };
+        }
+      }
+    } catch {}
+    if (!manualPromoObj) {
+      const promoRaw = (sessionStorage.getItem('wf_manual_promo') || '').trim().toUpperCase();
+      if (promoRaw === 'NEW10' && new Date() <= new Date('2027-01-01T00:00:00+01:00')) {
+        manualPromoObj = { code: 'NEW10', type: 'percentage', value: 10 };
+      }
+    }
+    let promoDiscountAmt = 0;
+    if (manualPromoObj && subtotal > 0) {
+      const eligibleBase = manualPromoObj.code === 'NEW10'
+        ? Math.max(0, entreeSubtotal - iwsDiscountAmt)
+        : Math.max(0, subtotal - iwsDiscountAmt);
+      if (eligibleBase > 0) {
+        promoDiscountAmt = manualPromoObj.type === 'percentage'
+          ? Math.min(eligibleBase, Math.round(eligibleBase * (manualPromoObj.value / 100) * 100) / 100)
+          : Math.min(eligibleBase, manualPromoObj.value);
+      }
+    }
+    const discountAmt = Math.min(subtotal, iwsDiscountAmt + promoDiscountAmt);
     const total = Math.max(0, subtotal - discountAmt) + serviceFee + shippingFee;
 
     if (cartBadge) {
@@ -1562,9 +1590,22 @@ const isAccount = pathname.startsWith("/account");
     }
     const cartDiscountRow = document.getElementById('header-discount-row');
     const cartDiscountEl = document.getElementById('header-cart-discount');
+    const cartDiscountLabel = document.getElementById('header-discount-label');
     if (cartDiscountRow && cartDiscountEl) {
       if (discountAmt > 0) {
         cartDiscountRow.style.display = 'flex';
+        if (cartDiscountLabel) {
+          const suffix = manualPromoObj
+            ? (manualPromoObj.type === 'percentage' ? `-${manualPromoObj.value}%` : `€${manualPromoObj.value.toFixed(2).replace('.', ',')}`)
+            : '';
+          cartDiscountLabel.textContent = (iwsCode && manualPromoObj)
+            ? `IWS (${iwsCode}) + ${manualPromoObj.code} (${suffix}):`
+            : iwsCode
+            ? `IWS Ledenkorting (${iwsCode}):`
+            : manualPromoObj
+            ? `Kortingscode (${manualPromoObj.code} ${suffix}):`
+            : 'Korting:';
+        }
         cartDiscountEl.innerHTML = `- &euro; ${discountAmt.toFixed(2).replace('.', ',')}`;
       } else {
         cartDiscountRow.style.display = 'none';

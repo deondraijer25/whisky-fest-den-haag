@@ -54,7 +54,7 @@ const addonsList = allTickets.filter(t => t.category !== 'entree');
             <input
               type="text"
               id="sheet-promo-input"
-              placeholder="Vul kortingscode (NEW10) of IWS-lidnr. in"
+              placeholder="Vul kortingscode of IWS-lidnr. in"
               aria-label="Kortingscode of IWS-lidnummer"
               style="flex: 1; min-width: 0; height: 36px; padding: 0 0.65rem; border: 1.5px solid #D5C8B8; border-radius: 6px; font-size: 0.8rem; font-family: var(--font-sans, sans-serif); background: #FFFFFF; color: #171614; text-transform: uppercase;"
             />
@@ -211,6 +211,27 @@ const addonsList = allTickets.filter(t => t.category !== 'entree');
       return 4.50;
     }
 
+    function getStoredManualPromo() {
+      try {
+        const rawMeta = sessionStorage.getItem('wf_manual_promo_meta');
+        if (rawMeta) {
+          const parsed = JSON.parse(rawMeta);
+          if (parsed && parsed.code && Number(parsed.value) > 0) {
+            return {
+              code: String(parsed.code).trim().toUpperCase(),
+              type: parsed.type === 'fixed_amount' ? 'fixed_amount' : 'percentage',
+              value: Number(parsed.value) || 0,
+            };
+          }
+        }
+      } catch {}
+      const promoCode = (sessionStorage.getItem('wf_manual_promo') || '').trim().toUpperCase();
+      if (promoCode === 'NEW10' && new Date() <= new Date('2027-01-01T00:00:00+01:00')) {
+        return { code: 'NEW10', type: 'percentage', value: 10 };
+      }
+      return null;
+    }
+
     function getCartDiscountAmt(subtotal) {
       if (subtotal <= 0) return 0;
       const cart = getLocalCart();
@@ -226,13 +247,20 @@ const addonsList = allTickets.filter(t => t.category !== 'entree');
       });
       const iwsCode = (sessionStorage.getItem('wf_iws_code') || '').trim();
       const iwsDiscount = iwsCode ? Math.min(subtotal, 55.00) : 0;
-      const remainingEntreeAfterIws = Math.max(0, entreeSubtotal - iwsDiscount);
-      const promoCode = (sessionStorage.getItem('wf_manual_promo') || '').trim().toUpperCase();
-      const isNew10 = promoCode === 'NEW10' && new Date() <= new Date('2027-01-01T00:00:00+01:00');
-      const new10Discount = (isNew10 && remainingEntreeAfterIws > 0)
-        ? Math.min(remainingEntreeAfterIws, Math.round(remainingEntreeAfterIws * 0.10 * 100) / 100)
-        : 0;
-      return Math.min(subtotal, iwsDiscount + new10Discount);
+      const manualPromo = getStoredManualPromo();
+      let promoDiscountAmt = 0;
+      if (manualPromo) {
+        const isEntreeOnly = manualPromo.code === 'NEW10';
+        const eligibleBase = isEntreeOnly
+          ? Math.max(0, entreeSubtotal - iwsDiscount)
+          : Math.max(0, subtotal - iwsDiscount);
+        if (eligibleBase > 0) {
+          promoDiscountAmt = manualPromo.type === 'percentage'
+            ? Math.min(eligibleBase, Math.round(eligibleBase * (manualPromo.value / 100) * 100) / 100)
+            : Math.min(eligibleBase, manualPromo.value);
+        }
+      }
+      return Math.min(subtotal, iwsDiscount + promoDiscountAmt);
     }
 
     function updateStickyBar() {
@@ -453,21 +481,26 @@ const addonsList = allTickets.filter(t => t.category !== 'entree');
       const sheetDiscountLabel = document.getElementById('sheet-discount-label');
       const sheetPromoInput = document.getElementById('sheet-promo-input');
       const activeIws = (sessionStorage.getItem('wf_iws_code') || '').trim();
-      const activeManualPromo = (sessionStorage.getItem('wf_manual_promo') || '').trim().toUpperCase();
-      if (sheetPromoInput && !sheetPromoInput.value && (activeIws || activeManualPromo)) {
-        sheetPromoInput.value = activeIws || activeManualPromo;
+      const activePromoObj = getStoredManualPromo();
+      const activeManualPromo = activePromoObj ? activePromoObj.code : '';
+      if (sheetPromoInput && !sheetPromoInput.value && (activeManualPromo || activeIws)) {
+        sheetPromoInput.value = activeManualPromo || activeIws;
       }
       if (sheetDiscountRow && sheetCartDiscount) {
         if (discount > 0) {
           sheetDiscountRow.classList.remove('is-hidden');
           sheetDiscountRow.style.display = 'flex';
           if (sheetDiscountLabel) {
-            const hasNew10 = activeManualPromo === 'NEW10' && new Date() <= new Date('2027-01-01T00:00:00+01:00');
-            sheetDiscountLabel.textContent = (activeIws && hasNew10)
-              ? `IWS (${activeIws}) + NEW10 (-10%):`
+            const promoSuffix = activePromoObj
+              ? (activePromoObj.type === 'percentage' ? `-${activePromoObj.value}%` : `€${activePromoObj.value.toFixed(2).replace('.', ',')}`)
+              : '';
+            sheetDiscountLabel.textContent = (activeIws && activePromoObj)
+              ? `IWS (${activeIws}) + ${activePromoObj.code} (${promoSuffix}):`
               : activeIws
               ? `IWS Ledenkorting (${activeIws}):`
-              : 'Kortingscode (NEW10 - 10%):';
+              : activePromoObj
+              ? `Kortingscode (${activePromoObj.code} ${promoSuffix}):`
+              : 'Korting:';
           }
           sheetCartDiscount.textContent = `- € ${discount.toFixed(2).replace('.', ',')}`;
         } else {
@@ -700,22 +733,9 @@ const addonsList = allTickets.filter(t => t.category !== 'entree');
       const code = (sheetPromoInp.value || '').trim().toUpperCase();
       if (!code) {
         sessionStorage.removeItem('wf_manual_promo');
+        sessionStorage.removeItem('wf_manual_promo_meta');
         sessionStorage.removeItem('wf_iws_code');
         if (sheetPromoMsg) sheetPromoMsg.style.display = 'none';
-        renderSheetCart();
-        window.dispatchEvent(new CustomEvent('cart-updated'));
-        return;
-      }
-      if (code === 'NEW10' && new Date() <= new Date('2027-01-01T00:00:00+01:00')) {
-        sessionStorage.setItem('wf_manual_promo', 'NEW10');
-        const activeIws = (sessionStorage.getItem('wf_iws_code') || '').trim();
-        if (sheetPromoMsg) {
-          sheetPromoMsg.style.display = 'block';
-          sheetPromoMsg.style.color = '#006448';
-          sheetPromoMsg.textContent = activeIws
-            ? `✓ NEW10 (10% over resterend bedrag) gecombineerd met IWS (${activeIws})!`
-            : '✓ Kortingscode NEW10 (10% korting) toegepast!';
-        }
         renderSheetCart();
         window.dispatchEvent(new CustomEvent('cart-updated'));
         return;
@@ -739,19 +759,28 @@ const addonsList = allTickets.filter(t => t.category !== 'entree');
             }
           } catch {}
         }
-        if (res.ok && data && data.valid) {
-          if (data.type === 'percentage' || code === 'NEW10') {
-            sessionStorage.setItem('wf_manual_promo', code);
-          } else {
+        if (res && res.ok && data && data.valid) {
+          if (data.isIwsMember) {
             sessionStorage.setItem('wf_iws_code', data.code || code);
+          } else {
+            const resolvedCode = String(data.code || code).trim().toUpperCase();
+            const resolvedType = data.type === 'fixed_amount' ? 'fixed_amount' : 'percentage';
+            const resolvedValue = Number(data.value) || 0;
+            sessionStorage.setItem('wf_manual_promo', resolvedCode);
+            sessionStorage.setItem('wf_manual_promo_meta', JSON.stringify({
+              code: resolvedCode,
+              type: resolvedType,
+              value: resolvedValue,
+            }));
           }
           if (sheetPromoMsg) {
             sheetPromoMsg.style.display = 'block';
             sheetPromoMsg.style.color = '#006448';
-            const hasBoth = Boolean(sessionStorage.getItem('wf_iws_code')) && sessionStorage.getItem('wf_manual_promo') === 'NEW10';
-            sheetPromoMsg.textContent = hasBoth
-              ? `✓ IWS (${sessionStorage.getItem('wf_iws_code')}) + NEW10 (10% over restant) gecombineerd!`
-              : (data.message || '✓ Kortingscode toegepast!');
+            const activeIws = (sessionStorage.getItem('wf_iws_code') || '').trim();
+            const activePromo = getStoredManualPromo();
+            sheetPromoMsg.textContent = (activeIws && activePromo)
+              ? `IWS (${activeIws}) + ${activePromo.code} gecombineerd.`
+              : (data.message || 'Kortingscode toegepast.');
           }
           renderSheetCart();
           window.dispatchEvent(new CustomEvent('cart-updated'));
@@ -760,13 +789,13 @@ const addonsList = allTickets.filter(t => t.category !== 'entree');
         if (sheetPromoMsg) {
           sheetPromoMsg.style.display = 'block';
           sheetPromoMsg.style.color = '#A82828';
-          sheetPromoMsg.textContent = (data && data.message) || '✗ Ongeldige of reeds gebruikte kortingscode.';
+          sheetPromoMsg.textContent = (data && data.message) || 'Ongeldige of reeds gebruikte kortingscode.';
         }
       } catch (err) {
         if (sheetPromoMsg) {
           sheetPromoMsg.style.display = 'block';
           sheetPromoMsg.style.color = '#A82828';
-          sheetPromoMsg.textContent = '✗ Kon kortingscode niet valideren.';
+          sheetPromoMsg.textContent = 'Kon kortingscode niet valideren.';
         }
       }
     }
