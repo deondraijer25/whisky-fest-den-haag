@@ -239,7 +239,7 @@ const tickets = await getTickets('den_haag');
         flex-direction: column !important;
         gap: 0.75rem !important;
         margin-top: 0.5rem !important;
-        margin-bottom: 2rem !important;
+        margin-bottom: 1rem !important;
         padding: 1.15rem !important;
         background: rgba(0, 50, 36, 0.75) !important;
         border: 1.5px solid rgba(197, 139, 57, 0.4) !important;
@@ -248,6 +248,19 @@ const tickets = await getTickets('den_haag');
         width: 100% !important;
         position: relative !important;
         z-index: 50 !important;
+      }
+      .ticket-search-bar {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 0.5rem !important;
+        margin-bottom: 1.75rem !important;
+      }
+      .ticket-search-label {
+        display: none !important;
+      }
+      .ticket-search-input-wrap {
+        max-width: 100% !important;
+        width: 100% !important;
       }
       .custom-dropdown {
         position: relative !important;
@@ -1066,6 +1079,32 @@ const tickets = await getTickets('den_haag');
             </div>
           </div>
 
+          <!-- Unified Ticket Search Bar (Desktop & Mobile) -->
+          <div class="ticket-search-bar" id="ticket-search-bar">
+            <label for="ticket-search-input" class="filter-label ticket-search-label">Zoek:</label>
+            <div class="ticket-search-input-wrap">
+              <svg class="ticket-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+              <input
+                type="search"
+                id="ticket-search-input"
+                class="ticket-search-input"
+                placeholder="Zoek op merknaam, masterclass of sessie (bijv. Kilchoman, Glen Scotia, VIP)..."
+                autocomplete="off"
+                aria-label="Zoek tickets op merknaam, masterclass of sessie"
+              />
+              <button type="button" id="ticket-search-clear" class="ticket-search-clear" aria-label="Zoekopdracht wissen" style="display: none;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </button>
+            </div>
+            <span id="ticket-search-count" class="ticket-search-count" style="display: none;"></span>
+          </div>
+
           <div class="shop-grid">
             <!-- Left side: Organized Ticket List -->
             <div class="tickets-list fade-in-group" id="shop-tickets-list">
@@ -1092,6 +1131,13 @@ const tickets = await getTickets('den_haag');
                   ) : undefined}
                 />
               ))}
+
+              <!-- Empty Search / Filter State -->
+              <div id="ticket-search-empty" class="ticket-search-empty" style="display: none;">
+                <p class="ticket-search-empty-title" id="ticket-search-empty-title">Geen tickets gevonden voor deze selectie.</p>
+                <p class="ticket-search-empty-sub">Probeer een andere merknaam of wis de huidige filters.</p>
+                <button type="button" id="ticket-search-reset-btn" class="ticket-search-reset-btn">Alle filters &amp; zoekopdracht wissen</button>
+              </div>
 
               <!-- Show More Tickets Button -->
               <div id="show-more-container" style="display: none; text-align: center; margin-top: 3rem; margin-bottom: 2rem; width: 100%;">
@@ -3505,7 +3551,7 @@ const tickets = await getTickets('den_haag');
     background: transparent;
     border: none;
     padding: 0;
-    margin-bottom: 2rem;
+    margin-bottom: 0.9rem;
     display: flex;
     flex-direction: column;
     gap: 0.8rem;
@@ -3553,6 +3599,119 @@ const tickets = await getTickets('den_haag');
     border-color: #caac8e;
     color: var(--text-charcoal);
     font-weight: 700;
+  }
+  .ticket-search-bar {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 2rem;
+    flex-wrap: wrap;
+  }
+  .ticket-search-input-wrap {
+    position: relative;
+    flex: 1;
+    max-width: 540px;
+    min-width: 240px;
+  }
+  .ticket-search-icon {
+    position: absolute;
+    left: 0.9rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #caac8e;
+    pointer-events: none;
+  }
+  .ticket-search-input {
+    width: 100%;
+    box-sizing: border-box;
+    background-color: rgba(250, 247, 242, 0.07);
+    border: 1px solid rgba(250, 247, 242, 0.24);
+    border-radius: 6px;
+    color: #FAF7F2;
+    font-family: var(--font-sans);
+    font-size: 0.9rem;
+    font-weight: 500;
+    padding: 0.62rem 2.5rem 0.62rem 2.55rem;
+    outline: none;
+    transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .ticket-search-input::placeholder {
+    color: rgba(250, 247, 242, 0.52);
+  }
+  .ticket-search-input::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .ticket-search-input:focus {
+    border-color: #caac8e;
+    background-color: rgba(250, 247, 242, 0.12);
+    box-shadow: 0 0 0 3px rgba(202, 172, 142, 0.2);
+  }
+  .ticket-search-clear {
+    position: absolute;
+    right: 0.5rem;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(250, 247, 242, 0.14);
+    color: #FAF7F2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+  .ticket-search-clear:hover {
+    background: #caac8e;
+    color: #171614;
+  }
+  .ticket-search-count {
+    font-family: var(--font-sans);
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #caac8e;
+    letter-spacing: 0.02em;
+  }
+  .ticket-search-empty {
+    background: rgba(250, 247, 242, 0.06);
+    border: 1px dashed rgba(202, 172, 142, 0.45);
+    border-radius: 10px;
+    padding: 2.25rem 1.5rem;
+    text-align: center;
+    color: #FAF7F2;
+  }
+  .ticket-search-empty-title {
+    font-family: var(--font-sans);
+    font-size: 1.05rem;
+    font-weight: 600;
+    margin: 0 0 0.4rem;
+    color: #FAF7F2;
+  }
+  .ticket-search-empty-sub {
+    font-family: var(--font-sans);
+    font-size: 0.9rem;
+    color: rgba(250, 247, 242, 0.72);
+    margin: 0 0 1.25rem;
+  }
+  .ticket-search-reset-btn {
+    background-color: #caac8e;
+    border: 1px solid #caac8e;
+    color: #171614;
+    font-family: var(--font-sans);
+    font-size: 0.85rem;
+    font-weight: 700;
+    padding: 0.55rem 1.25rem;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: opacity 0.2s ease;
+  }
+  .ticket-search-reset-btn:hover {
+    opacity: 0.9;
   }
 
   /* Fade-in animation for tickets on scroll */
@@ -5524,10 +5683,25 @@ const tickets = await getTickets('den_haag');
   let activeDay = 'all';
   let activeCat = 'all';
   let activeTime = 'all';
+  let searchQuery = '';
   let visibleCount = 5;
 
   const showMoreContainer = document.getElementById('show-more-container');
   const showMoreBtn = document.getElementById('show-more-btn');
+  const ticketSearchInput = document.getElementById('ticket-search-input') as HTMLInputElement | null;
+  const ticketSearchClear = document.getElementById('ticket-search-clear') as HTMLButtonElement | null;
+  const ticketSearchCount = document.getElementById('ticket-search-count') as HTMLElement | null;
+  const ticketSearchEmpty = document.getElementById('ticket-search-empty') as HTMLElement | null;
+  const ticketSearchEmptyTitle = document.getElementById('ticket-search-empty-title') as HTMLElement | null;
+  const ticketSearchResetBtn = document.getElementById('ticket-search-reset-btn') as HTMLButtonElement | null;
+
+  function normalizeSearchText(raw: string): string {
+    return (raw || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .trim();
+  }
 
   function applyFilters() {
     if (timeFilterRow) {
@@ -5585,6 +5759,8 @@ const tickets = await getTickets('den_haag');
     }
 
     const matchingCards: HTMLElement[] = [];
+    const normalizedQuery = normalizeSearchText(searchQuery);
+    const searchTokens = normalizedQuery ? normalizedQuery.split(/\s+/).filter(Boolean) : [];
 
     cards.forEach(card => {
       const cardDay = card.getAttribute('data-day') || 'all';
@@ -5595,7 +5771,22 @@ const tickets = await getTickets('den_haag');
       const matchCat = (activeCat === 'all') || (cardCat === activeCat);
       const matchTime = (activeTime === 'all') || (cardTime === 'all') || (cardTime === activeTime);
 
-      if (matchDay && matchCat && matchTime) {
+      let matchSearch = true;
+      if (searchTokens.length > 0) {
+        const haystack = normalizeSearchText(
+          [
+            card.getAttribute('data-title') || '',
+            card.getAttribute('data-category') || '',
+            card.getAttribute('data-day') || '',
+            card.getAttribute('data-time') || '',
+            card.getAttribute('data-location') || '',
+            card.textContent || '',
+          ].join(' ')
+        );
+        matchSearch = searchTokens.every(token => haystack.includes(token));
+      }
+
+      if (matchDay && matchCat && matchTime && matchSearch) {
         card.classList.remove('hidden-by-filter');
         matchingCards.push(card as HTMLElement);
       } else {
@@ -5605,21 +5796,91 @@ const tickets = await getTickets('den_haag');
     });
 
     const totalMatching = matchingCards.length;
+    const effectiveLimit = searchTokens.length > 0 ? Math.max(visibleCount, totalMatching) : visibleCount;
     matchingCards.forEach((card, idx) => {
-      if (idx < visibleCount) {
+      if (idx < effectiveLimit) {
         card.classList.remove('hidden-by-limit');
       } else {
         card.classList.add('hidden-by-limit');
       }
     });
 
-    if (totalMatching > visibleCount) {
+    if (ticketSearchClear) {
+      ticketSearchClear.style.display = searchQuery.trim().length > 0 ? 'inline-flex' : 'none';
+    }
+    if (ticketSearchCount) {
+      if (searchTokens.length > 0) {
+        ticketSearchCount.style.display = 'inline-block';
+        ticketSearchCount.textContent = totalMatching === 1 ? '1 resultaat' : `${totalMatching} resultaten`;
+      } else {
+        ticketSearchCount.style.display = 'none';
+      }
+    }
+    if (ticketSearchEmpty) {
+      if (totalMatching === 0 && cards.length > 0) {
+        ticketSearchEmpty.style.display = 'block';
+        if (ticketSearchEmptyTitle) {
+          ticketSearchEmptyTitle.textContent = searchQuery.trim()
+            ? `Geen tickets gevonden voor "${searchQuery.trim()}".`
+            : 'Geen tickets gevonden voor deze filterselectie.';
+        }
+      } else {
+        ticketSearchEmpty.style.display = 'none';
+      }
+    }
+
+    if (totalMatching > effectiveLimit) {
       if (showMoreContainer) showMoreContainer.style.display = 'flex';
-      const remaining = totalMatching - visibleCount;
+      const remaining = totalMatching - effectiveLimit;
       if (showMoreBtn) showMoreBtn.textContent = `Toon meer tickets (${remaining} over) ↓`;
     } else {
       if (showMoreContainer) showMoreContainer.style.display = 'none';
     }
+  }
+
+  if (ticketSearchInput) {
+    ticketSearchInput.addEventListener('input', () => {
+      searchQuery = ticketSearchInput.value || '';
+      applyFilters();
+    });
+    ticketSearchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && ticketSearchInput.value) {
+        ticketSearchInput.value = '';
+        searchQuery = '';
+        applyFilters();
+      }
+    });
+  }
+  if (ticketSearchClear && ticketSearchInput) {
+    ticketSearchClear.addEventListener('click', () => {
+      ticketSearchInput.value = '';
+      searchQuery = '';
+      applyFilters();
+      ticketSearchInput.focus();
+    });
+  }
+  if (ticketSearchResetBtn) {
+    ticketSearchResetBtn.addEventListener('click', () => {
+      if (ticketSearchInput) ticketSearchInput.value = '';
+      searchQuery = '';
+      activeDay = 'all';
+      activeCat = 'all';
+      activeTime = 'all';
+      visibleCount = 5;
+      dayButtons.forEach(b => b.classList.toggle('active', b.getAttribute('data-filter-day') === 'all'));
+      catButtons.forEach(b => b.classList.toggle('active', b.getAttribute('data-filter-cat') === 'all'));
+      timeButtons.forEach(b => b.classList.toggle('active', b.getAttribute('data-filter-time') === 'all'));
+      const ddDayText = document.getElementById('dd-day-text');
+      const ddCatText = document.getElementById('dd-cat-text');
+      const ddTimeText = document.getElementById('dd-time-text');
+      if (ddDayText) ddDayText.textContent = 'Alle Dagen';
+      if (ddCatText) ddCatText.textContent = 'Alle Tickets & Masterclasses';
+      if (ddTimeText) ddTimeText.textContent = 'Alle Tijdsloten';
+      document.querySelectorAll('#mobile-ticket-filters .custom-dd-item').forEach(i => {
+        i.classList.toggle('active', i.getAttribute('data-value') === 'all');
+      });
+      applyFilters();
+    });
   }
 
   (window as any).__applyTicketFilters = applyFilters;
