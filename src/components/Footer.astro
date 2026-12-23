@@ -32,12 +32,12 @@ const currentCityTitle = currentCity === 'amsterdam' ? 'Whisky Fest Amsterdam' :
       <!-- LOGO 1: AMSTERDAM (Middel 14.svg) -->
       <div class="freestanding-logo-item">
         <a 
-          href="https://whisky-fest-amsterdam.vercel.app" 
+          href={currentCity === 'amsterdam' ? '/' : 'https://www.whiskyfest.nl'} 
           class="freestanding-logo-link"
-          title="Bezoek Whisky Fest Amsterdam"
+          title="Bezoek Amsterdam Whisky Festival"
           target={currentCity === 'amsterdam' ? '_self' : '_blank'}
           rel="noopener noreferrer"
-          aria-label="Whisky Fest Amsterdam"
+          aria-label="Amsterdam Whisky Festival"
         >
           <div class="freestanding-svg-wrapper">
             <Fragment set:html={Middel14Svg} />
@@ -45,7 +45,7 @@ const currentCityTitle = currentCity === 'amsterdam' ? 'Whisky Fest Amsterdam' :
         </a>
         <span class="logo-city-title">AMSTERDAM</span>
         <a 
-          href="https://whisky-fest-amsterdam.vercel.app" 
+          href={currentCity === 'amsterdam' ? '/' : 'https://www.whiskyfest.nl'} 
           class="btn-bezoek-event"
           target={currentCity === 'amsterdam' ? '_self' : '_blank'}
           rel="noopener noreferrer"
@@ -106,7 +106,50 @@ const currentCityTitle = currentCity === 'amsterdam' ? 'Whisky Fest Amsterdam' :
 
     </div>
 
-    <!-- 2. MAIN FOOTER 4-COLUMN GRID (Info, Nav, Account, Google Map) -->
+    <!-- 2. NEWSLETTER LETTERPRESS CARD -->
+    <div class="newsletter-section">
+      <div class="newsletter-card">
+        <div class="newsletter-border">
+          <div class="newsletter-content">
+            <span class="newsletter-mini-tag">BLIJF OP DE HOOGTE</span>
+            <h3 class="newsletter-title">Schrijf u in voor onze nieuwsbrief</h3>
+            <p class="newsletter-desc">
+              Ontvang als eerste exclusieve updates over de ticketverkoop, speciale festivalbottelingen en bijzondere masterclasses.
+            </p>
+            <form class="newsletter-form" data-newsletter-form data-city={currentCity} novalidate>
+              <input
+                type="text"
+                name="website"
+                tabindex="-1"
+                autocomplete="off"
+                aria-hidden="true"
+                class="newsletter-hp"
+              />
+              <input
+                type="email"
+                name="email"
+                placeholder="Uw e-mailadres invoeren..."
+                required
+                autocomplete="email"
+                aria-label="Uw e-mailadres voor de nieuwsbrief"
+                class="newsletter-input"
+              />
+              <button type="submit" class="btn-newsletter-submit">Inschrijven</button>
+            </form>
+            <div class="newsletter-feedback newsletter-success-msg" role="status" aria-live="polite" hidden>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              <span class="newsletter-feedback-text">Hartelijk dank! U bent ingeschreven voor onze nieuwsbrief.</span>
+            </div>
+            <div class="newsletter-feedback newsletter-error-msg" role="alert" hidden>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+              <span class="newsletter-feedback-text">Vul een geldig e-mailadres in.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. MAIN FOOTER 4-COLUMN GRID (Info, Nav, Account, Google Map) -->
     <div class="footer-grid">
       
       <!-- COL 1: ORGANISATIE & INFO (Logo links onder ipv vierkant) -->
@@ -130,6 +173,7 @@ const currentCityTitle = currentCity === 'amsterdam' ? 'Whisky Fest Amsterdam' :
         <h4 class="footer-col-title">Festival & Programma</h4>
         <div class="footer-links-list">
           <a href="/#sessies" class="footer-link">Sessies & Entreetickets</a>
+          <a href="/#cadeaubon" class="footer-link">Cadeaubon Bestellen</a>
           <a href="/programma" class="footer-link">Masterclasses & Tastings</a>
           <a href="/standhouders" class="footer-link">Plattegrond & Standhouders</a>
           <a href="/#ervaring" class="footer-link">De Festival Beleving</a>
@@ -337,7 +381,156 @@ const currentCityTitle = currentCity === 'amsterdam' ? 'Whisky Fest Amsterdam' :
   }
 
   /* ----------------------------------------------------
-     2. 4-COLUMN MAIN FOOTER GRID
+     2. NEWSLETTER CARD
+     ---------------------------------------------------- */
+  .newsletter-section {
+    margin-bottom: 4.5rem;
+  }
+
+  .newsletter-card {
+    background-color: rgba(0, 0, 0, 0.24);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    padding: 10px;
+    border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  }
+
+  .newsletter-border {
+    border: 1px dashed rgba(255, 255, 255, 0.25);
+    padding: 2.75rem 2rem;
+    border-radius: 8px;
+  }
+
+  .newsletter-content {
+    max-width: 720px;
+    margin: 0 auto;
+    text-align: center;
+  }
+
+  .newsletter-mini-tag {
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: #caac8e;
+    display: block;
+    margin-bottom: 0.35rem;
+  }
+
+  .newsletter-title {
+    color: #FFFFFF;
+    font-size: 1.9rem;
+    margin-bottom: 0.65rem;
+    font-family: var(--font-display, 'bourbon-rough', serif);
+    letter-spacing: 0.04em;
+  }
+
+  .newsletter-desc {
+    color: rgba(255, 255, 255, 0.82);
+    font-size: 0.95rem;
+    margin-bottom: 1.75rem;
+    line-height: 1.6;
+  }
+
+  .newsletter-form {
+    display: flex;
+    gap: 0.75rem;
+    max-width: 540px;
+    margin: 0 auto;
+    position: relative;
+  }
+
+  .newsletter-input {
+    flex: 1;
+    background-color: rgba(0, 0, 0, 0.35);
+    border: 1.5px solid rgba(255, 255, 255, 0.25);
+    color: #FFFFFF;
+    padding: 0.85rem 1.25rem;
+    font-family: var(--font-sans, sans-serif);
+    font-size: 0.95rem;
+    border-radius: 6px;
+    transition: all 0.3s;
+  }
+
+  .newsletter-input::placeholder {
+    color: rgba(255, 255, 255, 0.55);
+  }
+
+  .newsletter-input:focus {
+    outline: none;
+    border-color: #caac8e;
+    background-color: rgba(0, 0, 0, 0.5);
+    box-shadow: 0 0 12px rgba(202, 172, 142, 0.35);
+  }
+
+  .btn-newsletter-submit {
+    padding: 0.85rem 2rem;
+    background-color: #caac8e;
+    color: #171614;
+    font-family: var(--font-sans, sans-serif);
+    font-weight: 800;
+    font-size: 0.9rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+  }
+
+  .btn-newsletter-submit:hover {
+    background-color: #e2d2c0;
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+  }
+
+  .btn-newsletter-submit:disabled {
+    opacity: 0.7;
+    cursor: wait;
+    transform: none;
+  }
+
+  .newsletter-hp {
+    position: absolute;
+    left: -9999px;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .newsletter-feedback {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    margin-top: 1rem;
+    padding: 0.65rem 1.1rem;
+    border-radius: 6px;
+    font-weight: 700;
+    font-size: 0.9rem;
+    line-height: 1.4;
+  }
+
+  .newsletter-feedback[hidden] {
+    display: none !important;
+  }
+
+  .newsletter-success-msg {
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(202, 172, 142, 0.75);
+    color: #FFFFFF;
+  }
+
+  .newsletter-error-msg {
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(255, 255, 255, 0.45);
+    color: #FFFFFF;
+  }
+
+  /* ----------------------------------------------------
+     3. 4-COLUMN MAIN FOOTER GRID
      ---------------------------------------------------- */
   .footer-grid {
     display: grid;
@@ -620,6 +813,15 @@ const currentCityTitle = currentCity === 'amsterdam' ? 'Whisky Fest Amsterdam' :
       grid-template-columns: 1fr;
       gap: 2.5rem;
     }
+    .newsletter-border {
+      padding: 2rem 1.25rem;
+    }
+    .newsletter-form {
+      flex-direction: column;
+    }
+    .btn-newsletter-submit {
+      width: 100%;
+    }
     .footer-brand-logo-svg {
       width: 95px !important;
       height: 128px !important;
@@ -657,6 +859,10 @@ const currentCityTitle = currentCity === 'amsterdam' ? 'Whisky Fest Amsterdam' :
   }
   .site-footer .footer-gold-link:hover {
     color: #FFFFFF !important;
+  }
+  .site-footer .newsletter-mini-tag {
+    color: #caac8e !important;
+    font-size: 0.72rem !important;
   }
   .site-footer .contact-box {
     margin-top: 1rem;
@@ -958,5 +1164,76 @@ const currentCityTitle = currentCity === 'amsterdam' ? 'Whisky Fest Amsterdam' :
         }
       });
     }
+  })();
+
+  (function initFooterNewsletter() {
+    const forms = document.querySelectorAll<HTMLFormElement>('[data-newsletter-form]');
+    const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+    const apiBase = isLocal ? 'http://localhost:4000' : 'https://whiskytix.whiskyfestival.nl';
+
+    forms.forEach((form) => {
+      if (form.dataset.bound === 'true') return;
+      form.dataset.bound = 'true';
+
+      const emailInput = form.querySelector<HTMLInputElement>('input[name="email"]');
+      const hpInput = form.querySelector<HTMLInputElement>('input[name="website"]');
+      const submitBtn = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+      const container = form.parentElement;
+      const successBox = container?.querySelector<HTMLElement>('.newsletter-success-msg');
+      const errorBox = container?.querySelector<HTMLElement>('.newsletter-error-msg');
+      const successText = successBox?.querySelector<HTMLElement>('.newsletter-feedback-text');
+      const errorText = errorBox?.querySelector<HTMLElement>('.newsletter-feedback-text');
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (successBox) successBox.hidden = true;
+        if (errorBox) errorBox.hidden = true;
+
+        const email = (emailInput?.value || '').trim();
+        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+          if (errorText) errorText.textContent = 'Vul een geldig e-mailadres in.';
+          if (errorBox) errorBox.hidden = false;
+          emailInput?.focus();
+          return;
+        }
+
+        const originalLabel = submitBtn?.textContent || 'Inschrijven';
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = 'Bezig...';
+        }
+
+        try {
+          const res = await fetch(`${apiBase}/api/newsletter/subscribe`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              email,
+              city: form.dataset.city || 'denhaag',
+              website: hpInput?.value || '',
+            }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.ok) {
+            throw new Error(data.error || 'Inschrijven mislukt. Probeer het later opnieuw.');
+          }
+          if (successText) {
+            successText.textContent = data.message || 'Hartelijk dank! U bent ingeschreven voor onze nieuwsbrief.';
+          }
+          if (successBox) successBox.hidden = false;
+          if (emailInput) emailInput.value = '';
+        } catch (err: any) {
+          if (errorText) {
+            errorText.textContent = err?.message || 'Inschrijven mislukt. Probeer het later opnieuw.';
+          }
+          if (errorBox) errorBox.hidden = false;
+        } finally {
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = originalLabel;
+          }
+        }
+      });
+    });
   })();
 </script>

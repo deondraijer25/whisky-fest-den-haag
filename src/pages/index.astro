@@ -4,6 +4,7 @@ import Layout from '../layouts/Layout.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import TicketStub from '../components/TicketStub.astro';
+import GiftCardSection from '../components/GiftCardSection.astro';
 import { getTickets } from '../lib/ghl';
 import { BRAND } from '../config/brand.config';
 import LogoSvg from '../assets/Logo/Logo.svg?raw';
@@ -952,8 +953,8 @@ const tickets = await getTickets('den_haag');
               <span class="filter-label">Tijd:</span>
               <div class="filter-buttons" id="time-filter-buttons">
                 <button type="button" class="filter-tab-btn active" data-filter-time="all">Alles</button>
-                <button type="button" class="filter-tab-btn" data-filter-time="ochtend">Ochtend (tot 13u)</button>
-                <button type="button" class="filter-tab-btn" data-filter-time="middag">Middag (13u - 18u)</button>
+                <button type="button" class="filter-tab-btn" data-filter-time="ochtend">Ochtend (tot 12u)</button>
+                <button type="button" class="filter-tab-btn" data-filter-time="middag">Middag (12u - 18u)</button>
                 <button type="button" class="filter-tab-btn" data-filter-time="avond">Avond (vanaf 18u)</button>
               </div>
             </div>
@@ -1050,11 +1051,11 @@ const tickets = await getTickets('den_haag');
                   <svg class="check-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#006448" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
                 </div>
                 <div class="custom-dd-item" data-value="ochtend" role="option">
-                  <span>Ochtend (tot 13:00 uur)</span>
+                  <span>Ochtend (tot 12:00 uur)</span>
                   <svg class="check-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#006448" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
                 </div>
                 <div class="custom-dd-item" data-value="middag" role="option">
-                  <span>Middag (13:00 – 18:00 uur)</span>
+                  <span>Middag (12:00 – 18:00 uur)</span>
                   <svg class="check-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#006448" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
                 </div>
                 <div class="custom-dd-item" data-value="avond" role="option">
@@ -1631,6 +1632,8 @@ const tickets = await getTickets('den_haag');
               </div>
             </div>
           </div>
+
+          <GiftCardSection festivalId="denhaag" />
         </div>
       </div>
 
@@ -2458,9 +2461,9 @@ const tickets = await getTickets('den_haag');
               </div>
 
               <div class="form-group" style="margin-top: 0.5rem; margin-bottom: 0.5rem;">
-                <label for="checkout-promo-code" class="form-label">Kortingscode of IWS Lidnummer</label>
+                <label for="checkout-promo-code" class="form-label">Kortingscode, Cadeaubon of IWS-lidnummer</label>
                 <div style="display: flex; gap: 0.5rem;">
-                  <input type="text" id="checkout-promo-code" placeholder="Vul uw kortingscode of IWS-lidnummer in" class="form-control" style="flex: 1;" />
+                  <input type="text" id="checkout-promo-code" placeholder="Vul uw kortingscode, cadeauboncode of IWS-lidnummer in" class="form-control" style="flex: 1;" />
                   <button type="button" class="btn btn-outline" id="apply-promo-btn" style="padding: 0 1rem; font-size: 0.85rem; border-color: rgba(140, 110, 70, 0.4); background: transparent; color: var(--text-charcoal);">Toepassen</button>
                 </div>
                 <span id="promo-status-msg" style="display: none; font-size: 0.75rem; margin-top: 4px; font-weight: 600;"></span>
@@ -5541,6 +5544,46 @@ const tickets = await getTickets('den_haag');
     }
 
     const cards = document.querySelectorAll(".ticket-stub");
+
+    // Context-afhankelijke Ochtend-filter: toon 'Ochtend (tot 12u)' alleen als er binnen de gekozen dag + categorie echt een ochtend-ticket valt
+    let hasOchtendForSelection = false;
+    cards.forEach(card => {
+      const cardDay = card.getAttribute('data-day') || 'all';
+      const cardCat = card.getAttribute('data-category') || 'entree';
+      const cardTime = card.getAttribute('data-daypart') || 'all';
+      const matchDay = (activeDay === 'all') || (cardDay === 'all') || (cardDay === activeDay);
+      const matchCat = (activeCat === 'all') || (cardCat === activeCat);
+      if (matchDay && matchCat && cardTime === 'ochtend') {
+        hasOchtendForSelection = true;
+      }
+    });
+
+    const desktopOchtendBtn = document.querySelector('#time-filter-buttons [data-filter-time="ochtend"]') as HTMLElement | null;
+    if (desktopOchtendBtn) {
+      desktopOchtendBtn.style.display = hasOchtendForSelection ? '' : 'none';
+    }
+    const mobileOchtendItem = document.querySelector('#dd-filter-time .custom-dd-item[data-value="ochtend"]') as HTMLElement | null;
+    if (mobileOchtendItem) {
+      mobileOchtendItem.style.display = hasOchtendForSelection ? '' : 'none';
+    }
+    const mobileAllTimeLabel = document.querySelector('#dd-filter-time .custom-dd-item[data-value="all"] span');
+    if (mobileAllTimeLabel) {
+      mobileAllTimeLabel.textContent = hasOchtendForSelection
+        ? 'Alle Tijdsloten (Ochtend, Middag, Avond)'
+        : 'Alle Tijdsloten (Middag & Avond)';
+    }
+    if (!hasOchtendForSelection && activeTime === 'ochtend') {
+      activeTime = 'all';
+      timeButtons.forEach(b => {
+        b.classList.toggle('active', (b.getAttribute('data-filter-time') || 'all') === 'all');
+      });
+      const ddTimeTextEl = document.getElementById('dd-time-text');
+      if (ddTimeTextEl) ddTimeTextEl.textContent = 'Alle Tijdsloten';
+      document.querySelectorAll('#dd-filter-time .custom-dd-item').forEach(i => {
+        i.classList.toggle('active', i.getAttribute('data-value') === 'all');
+      });
+    }
+
     const matchingCards: HTMLElement[] = [];
 
     cards.forEach(card => {
@@ -5914,6 +5957,7 @@ const tickets = await getTickets('den_haag');
   let activePromoCode = "";
   let activePromoType: "" | "percentage" | "fixed_amount" = "";
   let activePromoValue = 0;
+  let activePromoIsGiftCard = false;
 
   function recalcModalTotal() {
     let subtotal = 0;
@@ -5976,7 +6020,7 @@ const tickets = await getTickets('den_haag');
     const iwsDiscModal = unlockedIwsCode ? Math.min(subtotal, getIwsCartDiscount(true)) : 0;
     const remainingAfterIwsModal = Math.max(0, subtotal - iwsDiscModal);
 
-    let storedModalPromo: { code: string; type: 'percentage' | 'fixed_amount'; value: number } | null = null;
+    let storedModalPromo: { code: string; type: 'percentage' | 'fixed_amount'; value: number; isGiftCard?: boolean } | null = null;
     try {
       const rawMeta = sessionStorage.getItem("wf_manual_promo_meta");
       if (rawMeta) {
@@ -5986,35 +6030,38 @@ const tickets = await getTickets('den_haag');
             code: String(parsed.code).trim().toUpperCase(),
             type: parsed.type === "fixed_amount" ? "fixed_amount" : "percentage",
             value: Number(parsed.value) || 0,
+            isGiftCard: Boolean(parsed.isGiftCard),
           };
         }
       }
     } catch {}
     if (!storedModalPromo && (sessionStorage.getItem("wf_manual_promo") === "NEW10") && (new Date() <= new Date("2027-01-01T00:00:00+01:00"))) {
-      storedModalPromo = { code: "NEW10", type: "percentage", value: 10 };
+      storedModalPromo = { code: "NEW10", type: "percentage", value: 10, isGiftCard: false };
     }
 
     if (!activePromoCode && storedModalPromo) {
       activePromoCode = storedModalPromo.code;
       activePromoType = storedModalPromo.type;
       activePromoValue = storedModalPromo.value;
+      activePromoIsGiftCard = Boolean(storedModalPromo.isGiftCard);
       const pInput = document.getElementById("checkout-promo-code") as HTMLInputElement;
       const pMsg = document.getElementById("promo-status-msg");
       if (pInput && !pInput.value) pInput.value = activePromoCode;
       if (pMsg) {
         const promoValLabel = activePromoType === "percentage"
           ? `${activePromoValue}% korting`
-          : `€${activePromoValue.toFixed(2).replace('.', ',')} korting`;
+          : `€${activePromoValue.toFixed(2).replace('.', ',')} ${activePromoIsGiftCard ? 'tegoed' : 'korting'}`;
         pMsg.style.display = "block";
         pMsg.style.color = "var(--success-green)";
         pMsg.textContent = unlockedIwsCode
           ? `IWS (${unlockedIwsCode}) + ${activePromoCode} (${promoValLabel}) gecombineerd.`
-          : `Kortingscode ${activePromoCode} (${promoValLabel}) toegepast.`;
+          : `${activePromoIsGiftCard ? 'Cadeaubon' : 'Kortingscode'} ${activePromoCode} (${promoValLabel}) toegepast.`;
       }
     } else if (!unlockedIwsCode && (activePromoCode.startsWith("WS-") || activePromoCode.startsWith("IWS"))) {
       activePromoCode = "";
       activePromoType = "";
       activePromoValue = 0;
+      activePromoIsGiftCard = false;
     }
 
     let extraPromoDisc = 0;
@@ -6025,24 +6072,35 @@ const tickets = await getTickets('den_haag');
       !activePromoCode.startsWith("IWS")
     );
     const isEntreeOnlyPromo = activePromoCode.toUpperCase() === "NEW10";
-    const eligibleModalBase = isEntreeOnlyPromo
-      ? Math.max(0, entreeSubtotal - iwsDiscModal)
-      : remainingAfterIwsModal;
-    if (isSeparatePromo && eligibleModalBase > 0) {
-      if (activePromoType === "percentage" && activePromoValue > 0) {
-        extraPromoDisc = Math.min(
-          eligibleModalBase,
-          Math.round(eligibleModalBase * (activePromoValue / 100) * 100) / 100
-        );
-      } else if (activePromoType === "fixed_amount" && activePromoValue > 0) {
-        extraPromoDisc = Math.min(eligibleModalBase, activePromoValue);
+    if (isSeparatePromo && activePromoIsGiftCard && activePromoValue > 0) {
+      const totalBeforeGiftCard = remainingAfterIwsModal + activeFee + activeShipping;
+      extraPromoDisc = Math.min(totalBeforeGiftCard, activePromoValue);
+      const pMsgGc = document.getElementById("promo-status-msg");
+      if (pMsgGc) {
+        const remAfter = Math.max(0, activePromoValue - extraPromoDisc);
+        pMsgGc.style.display = "block";
+        pMsgGc.style.color = "var(--success-green)";
+        pMsgGc.textContent = `Cadeaubon ${activePromoCode}: -€ ${extraPromoDisc.toFixed(2).replace('.', ',')} verrekend (restsaldo na bestelling: € ${remAfter.toFixed(2).replace('.', ',')}).`;
+      }
+    } else {
+      const eligibleModalBase = isEntreeOnlyPromo
+        ? Math.max(0, entreeSubtotal - iwsDiscModal)
+        : remainingAfterIwsModal;
+      if (isSeparatePromo && eligibleModalBase > 0) {
+        if (activePromoType === "percentage" && activePromoValue > 0) {
+          extraPromoDisc = Math.min(
+            eligibleModalBase,
+            Math.round(eligibleModalBase * (activePromoValue / 100) * 100) / 100
+          );
+        } else if (activePromoType === "fixed_amount" && activePromoValue > 0) {
+          extraPromoDisc = Math.min(eligibleModalBase, activePromoValue);
+        }
       }
     }
 
-    promoDiscount = Math.min(subtotal, iwsDiscModal + extraPromoDisc);
-
-    const discountedSubtotal = Math.max(0, subtotal - promoDiscount);
-    const finalTotal = discountedSubtotal + activeFee + activeShipping;
+    const maxDiscCap = activePromoIsGiftCard ? (subtotal + activeFee + activeShipping) : subtotal;
+    promoDiscount = Math.min(maxDiscCap, iwsDiscModal + extraPromoDisc);
+    const finalTotal = Math.max(0, subtotal + activeFee + activeShipping - promoDiscount);
 
     if (modalTotalAmt) {
       modalTotalAmt.innerHTML = `&euro;${finalTotal.toFixed(2)}`;
@@ -6137,6 +6195,7 @@ const tickets = await getTickets('den_haag');
         activePromoCode = "";
         activePromoType = "";
         activePromoValue = 0;
+        activePromoIsGiftCard = false;
         localStorage.removeItem("wf_auto_promo");
         sessionStorage.removeItem("wf_auto_promo");
         sessionStorage.removeItem("wf_manual_promo");
@@ -6148,11 +6207,11 @@ const tickets = await getTickets('den_haag');
         return;
       }
 
-      // 1. Validate live against Whiskytix coupon database first (supports localhost + production)
+      // 1. Validate live against Whiskytix coupon & gift card database first (supports localhost + production)
       const isLocalDev = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
       const validateBases = isLocalDev
-        ? ["http://localhost:4000", "https://whiskytix-r1qq.vercel.app"]
-        : ["", "https://whiskytix-r1qq.vercel.app"];
+        ? ["http://localhost:4000", "https://whiskytix.whiskyfestival.nl"]
+        : ["https://whiskytix.whiskyfestival.nl", ""];
 
       let serverRejectionMsg = "";
       for (const base of validateBases) {
@@ -6175,11 +6234,13 @@ const tickets = await getTickets('den_haag');
                 activePromoCode = String(data.code || code).trim().toUpperCase();
                 activePromoType = data.type === "percentage" ? "percentage" : "fixed_amount";
                 activePromoValue = Number(data.value) || 0;
+                activePromoIsGiftCard = Boolean(data.isGiftCard);
                 sessionStorage.setItem("wf_manual_promo", activePromoCode);
                 sessionStorage.setItem("wf_manual_promo_meta", JSON.stringify({
                   code: activePromoCode,
                   type: activePromoType,
                   value: activePromoValue,
+                  isGiftCard: activePromoIsGiftCard,
                 }));
               }
               promoMsg.style.display = "block";
@@ -6187,7 +6248,7 @@ const tickets = await getTickets('den_haag');
               const hasStacked = Boolean(unlockedIwsCode) && Boolean(activePromoCode && activePromoCode !== unlockedIwsCode && !activePromoCode.startsWith("WS-"));
               promoMsg.textContent = hasStacked
                 ? `IWS (${unlockedIwsCode}) + ${activePromoCode} gecombineerd.`
-                : (data.message || `Kortingscode ${data.code || code} toegepast.`);
+                : (data.message || `Code ${data.code || code} toegepast.`);
               updateShop();
               recalcModalTotal();
               window.dispatchEvent(new CustomEvent("cart-updated"));
@@ -6209,8 +6270,9 @@ const tickets = await getTickets('den_haag');
         activePromoCode = "NEW10";
         activePromoType = "percentage";
         activePromoValue = 10;
+        activePromoIsGiftCard = false;
         sessionStorage.setItem("wf_manual_promo", "NEW10");
-        sessionStorage.setItem("wf_manual_promo_meta", JSON.stringify({ code: "NEW10", type: "percentage", value: 10 }));
+        sessionStorage.setItem("wf_manual_promo_meta", JSON.stringify({ code: "NEW10", type: "percentage", value: 10, isGiftCard: false }));
         promoMsg.style.display = "block";
         promoMsg.style.color = "var(--success-green)";
         promoMsg.textContent = "Kortingscode NEW10 (10% korting) toegepast.";
@@ -6220,25 +6282,11 @@ const tickets = await getTickets('den_haag');
         return;
       }
 
-      if (!serverRejectionMsg && (code === "GIFT-50" || code === "CADEAU-50")) {
-        activePromoCode = code;
-        activePromoType = "fixed_amount";
-        activePromoValue = 50.00;
-        promoDiscount = 50.00;
-        sessionStorage.setItem("wf_manual_promo", code);
-        sessionStorage.setItem("wf_manual_promo_meta", JSON.stringify({ code, type: "fixed_amount", value: 50.00 }));
-        promoMsg.style.display = "block";
-        promoMsg.style.color = "var(--success-green)";
-        promoMsg.textContent = "Cadeaubon toegepast: €50,00 korting verwerkt.";
-        recalcModalTotal();
-        window.dispatchEvent(new CustomEvent("cart-updated"));
-        return;
-      }
-
       promoDiscount = 0;
       activePromoCode = "";
       activePromoType = "";
       activePromoValue = 0;
+      activePromoIsGiftCard = false;
       sessionStorage.removeItem("wf_manual_promo");
       sessionStorage.removeItem("wf_manual_promo_meta");
       promoMsg.style.display = "block";
