@@ -3,6 +3,7 @@
 import Layout from '../layouts/Layout.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
+import AccountGiftCards from '../components/AccountGiftCards.astro';
 ---
 
 <Layout title="Mijn Tickets & Bestellingen" description="Bekijk en download uw e-tickets, masterclass-vouchers en bestellingen voor het International Whisky Festival Den Haag.">
@@ -62,12 +63,12 @@ import Footer from '../components/Footer.astro';
           </div>
 
           <div class="form-group">
-            <label class="form-label" for="login-res-no">Ordernummer of Reservering *</label>
+            <label class="form-label" for="login-res-no">Ordernummer of Cadeauboncode *</label>
             <input 
               type="text" 
               id="login-res-no" 
               class="form-input" 
-              placeholder="bijv. #WF-2027-84387" 
+              placeholder="bijv. #WF-2027-84387 of WF-GIFT-..." 
               required 
             />
             <span class="form-subtext">Verplicht ter beveiliging van uw tickets. U vindt dit nummer in uw bevestigingsmail of op uw bankafschrift.</span>
@@ -123,11 +124,14 @@ import Footer from '../components/Footer.astro';
     <!-- TAB 1: TICKETS PANEL -->
     <div class="portal-tab-pane active" id="tab-tickets">
       <div class="portal-container">
-        <!-- Dynamic Tickets List (Rendered via JS) -->
-        <div id="tickets-container" class="tickets-main-column">
-          <div class="tickets-loading-skeleton" id="tickets-loading-state" style="padding: 2.5rem; text-align: center; color: var(--text-muted); font-size: 0.95rem;">
-            Uw e-tickets worden geladen...
+        <div class="tickets-main-column">
+          <!-- Dynamic Tickets List (Rendered via JS) -->
+          <div id="tickets-container" class="tickets-list-stack">
+            <div class="tickets-loading-skeleton" id="tickets-loading-state" style="padding: 2.5rem; text-align: center; color: var(--text-muted); font-size: 0.95rem;">
+              Uw e-tickets worden geladen...
+            </div>
           </div>
+          <AccountGiftCards festivalId="denhaag" />
         </div>
 
         <!-- Sidebar Actions & Venue Info -->
@@ -3056,6 +3060,13 @@ import Footer from '../components/Footer.astro';
           // Fallback to orderData.items if authoritative tickets not yet loaded
           let globalTicketIndex = 1;
           orderData.items.forEach((item: any) => {
+            if (
+              item.category === 'giftcard' ||
+              String(item.ticketTypeId || '').startsWith('giftcard-') ||
+              String(item.title || '').toLowerCase().includes('cadeaubon')
+            ) {
+              return;
+            }
             let displayDay = "13";
             let displayMonth = "NOV";
             let displayTime = item.time || item.timeslot || "13:00 - 17:00 UUR";
@@ -3593,7 +3604,11 @@ import Footer from '../components/Footer.astro';
             }
 
             const orderEmail = (verifiedOrder.customerEmail || verifiedOrder.email || '').trim().toLowerCase();
-            if (orderEmail && orderEmail !== email) {
+            const allowedEmails = Array.isArray(verifiedOrder.giftCardEmails)
+              ? verifiedOrder.giftCardEmails.map((e: string) => String(e || '').trim().toLowerCase()).filter(Boolean)
+              : [];
+            if (orderEmail) allowedEmails.push(orderEmail);
+            if (allowedEmails.length > 0 && !allowedEmails.includes(email)) {
               showError(`Het e-mailadres komt niet overeen met ordernummer ${rawResNo}.`);
               if (loginSubmitBtn) {
                 loginSubmitBtn.disabled = false;
